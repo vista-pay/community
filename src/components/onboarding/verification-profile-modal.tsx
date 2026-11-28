@@ -94,7 +94,12 @@ function readDraft(communityId: string): Draft {
  * close the tab to go and find their CAC number, and losing a half-filled
  * form to that is the fastest way to lose the registration entirely.
  */
-export function VerificationProfileModal(props: { communityId: string; communityName: string }) {
+export function VerificationProfileModal(props: {
+  communityId: string;
+  communityName: string;
+  isRegistered: boolean | null;
+  registrationNumber: string | null;
+}) {
   // The saved draft is external state, and this is how React reads one
   // without a hydration mismatch: the server snapshot is `false`, so the
   // first paint is the scrim alone, and the form mounts on the client with
@@ -115,9 +120,13 @@ export function VerificationProfileModal(props: { communityId: string; community
 function VerificationProfileForm({
   communityId,
   communityName,
+  isRegistered,
+  registrationNumber,
 }: {
   communityId: string;
   communityName: string;
+  isRegistered: boolean | null;
+  registrationNumber: string | null;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(() => readDraft(communityId));
@@ -157,6 +166,9 @@ function VerificationProfileForm({
     city: draft.city.trim().length < 2,
     state: draft.state.trim().length < 2,
     foundedYear: yearBad,
+    registrationNumber:
+      isRegistered === true && !(registrationNumber || draft.registrationNumber.trim()),
+    registrationDocument: isRegistered !== null && !draft.cacDocumentUrl,
   };
   const valid = !Object.values(invalid).some(Boolean);
 
@@ -192,8 +204,8 @@ function VerificationProfileForm({
       city: draft.city.trim(),
       state: draft.state.trim(),
       ...(draft.foundedYear ? { foundedYear: Number(draft.foundedYear) } : {}),
-      ...(draft.registrationNumber.trim()
-        ? { registrationNumber: draft.registrationNumber.trim() }
+      ...(registrationNumber || draft.registrationNumber.trim()
+        ? { registrationNumber: registrationNumber || draft.registrationNumber.trim() }
         : {}),
       ...(draft.website.trim() ? { website: draft.website.trim() } : {}),
       ...(draft.cacDocumentUrl ? { cacDocumentUrl: draft.cacDocumentUrl } : {}),
@@ -425,24 +437,31 @@ function VerificationProfileForm({
           <section className="space-y-5 border-t border-slate-200 pt-6">
             <SectionLabel
               icon={<FileCheck2 className="h-3.5 w-3.5" />}
-              title="Registration evidence"
-              body="Optional, and an unregistered thrift group is welcome — but evidence gets a decision back faster."
+              title={isRegistered === false ? 'Responsible person documents' : 'Corporate registration evidence'}
+              body={isRegistered === false
+                ? 'Upload the responsible person’s ID or mandate. Your account remains on the first two plans until corporate credentials are added.'
+                : 'Your registration document is required so Rendi can verify the organisation and activate a corporate merchant account.'}
             />
 
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field
-                label="Registration number"
-                htmlFor="vp-reg"
-                optional
-                hint="CAC or state cooperative registration"
-              >
-                <Input
-                  id="vp-reg"
-                  value={draft.registrationNumber}
-                  onChange={(e) => set('registrationNumber', e.target.value.toUpperCase())}
-                  placeholder="RC1234567"
-                />
-              </Field>
+              {isRegistered !== false && (
+                <Field
+                  label="Registration number"
+                  htmlFor="vp-reg"
+                  required={isRegistered === true}
+                  hint="CAC or state cooperative registration"
+                  error={touched && invalid.registrationNumber && 'Enter the registration number.'}
+                >
+                  <Input
+                    id="vp-reg"
+                    value={registrationNumber || draft.registrationNumber}
+                    disabled={Boolean(registrationNumber)}
+                    invalid={touched && invalid.registrationNumber}
+                    onChange={(e) => set('registrationNumber', e.target.value.toUpperCase())}
+                    placeholder="RC1234567"
+                  />
+                </Field>
+              )}
 
               <Field
                 label="Year founded"
@@ -471,8 +490,9 @@ function VerificationProfileForm({
             </div>
 
             <Field
-              label="CAC certificate or registration document"
-              optional
+              label={isRegistered === false ? 'Responsible person ID or signed mandate' : 'CAC certificate or registration document'}
+              required={isRegistered !== null}
+              error={touched && invalid.registrationDocument && (isRegistered === false ? 'Upload the responsible person document.' : 'Upload the registration document.')}
               hint="PDF or photo, up to about 10MB"
             >
               {draft.cacDocumentUrl ? (

@@ -15,6 +15,8 @@ interface CommunityDetail {
   city: string | null;
   category: string | null;
   registrationNumber: string | null;
+  isRegistered: boolean | null;
+  merchantAccountType: 'PERSONAL' | 'CORPORATE';
   status: 'PENDING' | 'VERIFIED' | 'SUSPENDED' | 'REJECTED';
   isDiscoverable: boolean;
   organizerFeesEnabled: boolean;

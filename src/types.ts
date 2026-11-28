@@ -73,6 +73,10 @@ export interface CommunitySummary {
    * wall them behind a form they are not allowed to send.
    */
   verificationProfileRequired: boolean;
+  /** Legal identity selected during onboarding; null only for legacy records. */
+  isRegistered?: boolean | null;
+  registrationNumber?: string | null;
+  merchantAccountType?: 'PERSONAL' | 'CORPORATE';
 }
 
 export interface PortalSession {

@@ -22,6 +22,10 @@ export async function POST(req: NextRequest) {
       phone: body.phone,
       password: body.password,
       country: body.country,
+      isRegistered: body.isRegistered,
+      ...(body.registrationNumber
+        ? { registrationNumber: body.registrationNumber }
+        : {}),
       registrarName: body.registrarName,
       registrarEmail: body.registrarEmail,
       registrarPhone: body.registrarPhone,

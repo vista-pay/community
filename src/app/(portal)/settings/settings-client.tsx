@@ -35,6 +35,8 @@ interface Community {
   city: string | null;
   category: string | null;
   registrationNumber: string | null;
+  isRegistered: boolean | null;
+  merchantAccountType: 'PERSONAL' | 'CORPORATE';
   status: 'PENDING' | 'VERIFIED' | 'SUSPENDED' | 'REJECTED';
   isDiscoverable: boolean;
   organizerFeesEnabled: boolean;
@@ -43,6 +45,20 @@ interface Community {
 }
 
 type Tab = 'profile' | 'security' | 'verification';
+
+const CORPORATE_VERIFICATION_DOCUMENTS = [
+  { value: 'REGISTRATION_CERTIFICATE', label: 'CAC or cooperative registration certificate', help: 'Certificate showing the organisation’s registered name and number.' },
+  { value: 'CONSTITUTION', label: 'Constitution, bylaws or governing rules', help: 'The signed rules that explain how the community is governed.' },
+  { value: 'PROOF_OF_ADDRESS', label: 'Community proof of address', help: 'A recent utility bill, tenancy document or official letter showing the community address.' },
+  { value: 'OFFICER_MANDATE', label: 'Trustee or authorised-officer mandate', help: 'Minutes, resolution or signed mandate naming the officers authorised to operate the account.' },
+  { value: 'OFFICER_ID', label: 'Government ID for an authorised officer', help: 'A clear passport, driver’s licence or national identity document.' },
+] as const;
+
+const PERSONAL_VERIFICATION_DOCUMENTS = [
+  { value: 'RESPONSIBLE_PERSON_ID', label: 'Government ID for the responsible person', help: 'A clear passport, driver’s licence or national identity document for the person operating the account.' },
+  { value: 'RESPONSIBLE_PERSON_ADDRESS', label: 'Proof of address for the responsible person', help: 'A recent utility bill, bank statement or tenancy document showing the person’s residential address.' },
+  { value: 'GROUP_MANDATE', label: 'Community mandate or meeting resolution', help: 'Signed minutes or a simple resolution naming the person authorised to operate the community account.' },
+] as const;
 
 export function SettingsClient({ community }: { community: Community }) {
   const communityId = useCommunityId();
@@ -59,7 +75,9 @@ export function SettingsClient({ community }: { community: Community }) {
   const [city, setCity] = useState(community.city ?? '');
   const [category, setCategory] = useState(community.category ?? '');
   const [registrationNumber, setRegistrationNumber] = useState(community.registrationNumber ?? '');
+  const [isRegistered, setIsRegistered] = useState<boolean | null>(community.isRegistered);
   const [verificationFile, setVerificationFile] = useState<File | null>(null);
+  const [verificationDocumentType, setVerificationDocumentType] = useState('');
 
   const save = useMutation(
     () =>
@@ -69,7 +87,10 @@ export function SettingsClient({ community }: { community: Community }) {
         address: address.trim() || undefined,
         city: city.trim() || undefined,
         category: category.trim() || undefined,
-        registrationNumber: registrationNumber.trim() || undefined,
+        ...(isRegistered !== null ? { isRegistered } : {}),
+        ...(isRegistered === true
+          ? { registrationNumber: registrationNumber.trim() || undefined }
+          : {}),
       }),
     {
       onSuccess: () => toast('Saved', 'success'),
@@ -79,11 +100,12 @@ export function SettingsClient({ community }: { community: Community }) {
 
   const submitEvidence = useMutation(
     async () => {
+      if (!verificationDocumentType) throw new Error('Choose the document you are submitting');
       if (!verificationFile) throw new Error('Choose an image or PDF to upload');
       if (verificationFile.size > 10 * 1024 * 1024) throw new Error('The file must be 10 MB or smaller');
       const fileUrl = await uploadImage(verificationFile, 'community-documents');
       return portalApi.addDocument(communityId, {
-        name: community.rejectionReason?.split(':')[0] || verificationFile.name,
+        name: verificationDocuments.find((document) => document.value === verificationDocumentType)?.label || verificationFile.name,
         category: 'FORMS',
         visibility: 'OFFICERS',
         fileUrl,
@@ -93,11 +115,15 @@ export function SettingsClient({ community }: { community: Community }) {
     {
       onSuccess: () => {
         setVerificationFile(null);
-        toast('Verification document submitted', 'success', 'Re administrators can now review it.');
+        setVerificationDocumentType('');
+        toast('Verification document submitted', 'success', 'Rendi administrators can now review it.');
       },
       onError: (message) => toast('Could not upload the document', 'error', message),
     },
   );
+
+  const verificationDocuments =
+    isRegistered === true ? CORPORATE_VERIFICATION_DOCUMENTS : PERSONAL_VERIFICATION_DOCUMENTS;
 
 
   return (
@@ -188,18 +214,42 @@ export function SettingsClient({ community }: { community: Community }) {
                 </Field>
               </div>
 
-              <Field
-                label="Registration number"
-                htmlFor="se-reg"
-                optional
-                hint="CAC or state cooperative registration, if you have one"
-              >
-                <Input
-                  id="se-reg"
-                  value={registrationNumber}
-                  onChange={(e) => setRegistrationNumber(e.target.value)}
-                />
-              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Is the community registered?" htmlFor="se-registered" required>
+                  <Select
+                    id="se-registered"
+                    value={isRegistered === null ? '' : isRegistered ? 'yes' : 'no'}
+                    onChange={(event) => setIsRegistered(event.target.value === '' ? null : event.target.value === 'yes')}
+                    disabled={!canEdit || community.isRegistered === true}
+                  >
+                    <option value="">Select an answer…</option>
+                    <option value="yes">Yes — corporate account</option>
+                    <option value="no">No — responsible person account</option>
+                  </Select>
+                </Field>
+                {isRegistered === true && (
+                  <Field
+                    label="Registration number"
+                    htmlFor="se-reg"
+                    required
+                    hint="CAC or state cooperative registration"
+                  >
+                    <Input
+                      id="se-reg"
+                      value={registrationNumber}
+                      onChange={(e) => setRegistrationNumber(e.target.value.toUpperCase())}
+                      disabled={!canEdit}
+                    />
+                  </Field>
+                )}
+              </div>
+              {isRegistered === false && (
+                <Callout tone="info" title="Personal account classification">
+                  Your responsible person’s credentials will be used for verification. You can use
+                  the first two plans. Add corporate credentials here when you are ready to unlock
+                  higher subscription tiers.
+                </Callout>
+              )}
             </div>
           </Card>
 
@@ -216,6 +266,9 @@ export function SettingsClient({ community }: { community: Community }) {
                 {community.organizerFeesEnabled ? 'Permitted by Rendi' : 'Not permitted'}
               </KV>
               <KV label="Country">{community.country}</KV>
+              <KV label="Account type">
+                {isRegistered === false ? 'Responsible person' : 'Corporate'}
+              </KV>
             </dl>
           </Card>
         </div>
@@ -261,12 +314,20 @@ export function SettingsClient({ community }: { community: Community }) {
               )}
               {community.status !== 'VERIFIED' && (
                 <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-sm font-semibold text-navy-900">
-                    {community.rejectionReason ? 'Document requested by Vista' : 'Submit verification evidence'}
-                  </p>
+                  <p className="text-sm font-semibold text-navy-900">Submit a verification document</p>
                   {community.rejectionReason && (
-                    <p className="mt-1 text-[13px] text-slate-600">{community.rejectionReason}</p>
+                    <Callout tone="warning" title="Rendi requested another document">
+                      {community.rejectionReason}
+                    </Callout>
                   )}
+                  <label className="mt-3 block text-xs font-semibold text-slate-600">
+                    Which document are you uploading?
+                    <select value={verificationDocumentType} onChange={(event) => setVerificationDocumentType(event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-navy-900">
+                      <option value="">Select a document…</option>
+                      {verificationDocuments.map((document) => <option key={document.value} value={document.value}>{document.label}</option>)}
+                    </select>
+                  </label>
+                  {verificationDocumentType && <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-900">{verificationDocuments.find((document) => document.value === verificationDocumentType)?.help}</p>}
                   <input
                     className="mt-3 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:font-semibold"
                     type="file"
@@ -275,7 +336,7 @@ export function SettingsClient({ community }: { community: Community }) {
                   />
                   <Button
                     className="mt-3"
-                    disabled={!verificationFile}
+                    disabled={!verificationFile || !verificationDocumentType}
                     loading={submitEvidence.pending}
                     onClick={() => void submitEvidence.run()}
                   >

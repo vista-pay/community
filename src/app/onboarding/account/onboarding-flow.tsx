@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Building2, Check, CreditCard, MailCheck, ShieldCheck, UserRound } from 'lucide-react';
-import { Button, Callout, Field, Input, PasswordInput, Segmented } from '@/components/ui';
+import { Building2, Check, CreditCard, Eye, MailCheck, ShieldCheck, UserRound, X } from 'lucide-react';
+import { Button, Callout, Field, Input, PasswordInput, Segmented, Select } from '@/components/ui';
 import { post } from '@/lib/api';
 import { cn } from '@/lib/format';
 
@@ -73,6 +73,8 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [country, setCountry] = useState('NGA');
+  const [isRegistered, setIsRegistered] = useState<boolean | null>(null);
+  const [registrationNumber, setRegistrationNumber] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
 
@@ -87,6 +89,7 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
   // blocks on the price list.
   const [plans, setPlans] = useState<OnboardingPlan[]>([]);
   const [planId, setPlanId] = useState<string | null>(null);
+  const [enterpriseDetails, setEnterpriseDetails] = useState<OnboardingPlan | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -121,6 +124,8 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
     !emailBad(email) &&
     !phoneBad(phone) &&
     !comingSoon &&
+    isRegistered !== null &&
+    (!isRegistered || registrationNumber.trim().length >= 3) &&
     (signedIn || (!passwordBad && !mismatch));
 
   const registrarNameBad = registrarName.trim().length < 3;
@@ -139,6 +144,10 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
     { key: 'plan', label: 'Choose a plan' },
     ...(signedIn ? [] : [{ key: 'verify' as Step, label: 'Confirm email' }]),
   ];
+  const unregisteredPlanLocked = (plan: OnboardingPlan) =>
+    isRegistered === false &&
+    !plan.isNegotiated &&
+    !plans.filter((candidate) => !candidate.isNegotiated).slice(0, 2).some((candidate) => candidate.id === plan.id);
 
   function advance(to: Step, valid: boolean) {
     setTouched(true);
@@ -157,6 +166,8 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
       email: email.trim().toLowerCase(),
       phone: phone.trim(),
       country,
+      isRegistered,
+      ...(isRegistered ? { registrationNumber: registrationNumber.trim() } : {}),
       registrarName: registrarName.trim(),
       registrarEmail: registrarEmail.trim().toLowerCase(),
       registrarPhone: registrarPhone.trim(),
@@ -261,6 +272,51 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
             <Field className="sm:col-span-2" label="Country" htmlFor="cm-country" required>
               <Segmented label="Country" value={country} onChange={setCountry} options={COUNTRIES} />
             </Field>
+
+            <Field
+              label="Is your community registered?"
+              htmlFor="cm-registered"
+              required
+              hint="This determines the account and verification documents we create for you"
+              error={touched && isRegistered === null && 'Choose Yes or No.'}
+            >
+              <Select
+                id="cm-registered"
+                value={isRegistered === null ? '' : isRegistered ? 'yes' : 'no'}
+                onChange={(event) => {
+                  const registered = event.target.value === 'yes';
+                  setIsRegistered(registered);
+                  if (!registered) {
+                    setRegistrationNumber('');
+                    const firstPlan = plans.filter((plan) => !plan.isNegotiated)[0];
+                    if (firstPlan) setPlanId(firstPlan.id);
+                  }
+                }}
+                invalid={touched && isRegistered === null}
+              >
+                <option value="">Select an answer…</option>
+                <option value="yes">Yes — legally registered</option>
+                <option value="no">No — informal or unregistered</option>
+              </Select>
+            </Field>
+
+            {isRegistered && (
+              <Field
+                label="Registration number"
+                htmlFor="cm-registration-number"
+                required
+                hint="CAC, cooperative or association registration number"
+                error={touched && registrationNumber.trim().length < 3 && 'Enter the registration number.'}
+              >
+                <Input
+                  id="cm-registration-number"
+                  value={registrationNumber}
+                  onChange={(event) => setRegistrationNumber(event.target.value.toUpperCase())}
+                  invalid={touched && registrationNumber.trim().length < 3}
+                  placeholder="RC1234567"
+                />
+              </Field>
+            )}
 
             {comingSoon && (
               <div className="sm:col-span-2">
@@ -403,24 +459,38 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
                 plan.isNegotiated ? (
                   <div
                     key={plan.id}
-                    className="rounded-2xl border border-dashed border-slate-200 p-4 text-left"
+                    className="rounded-2xl border border-blue-200 bg-blue-50/30 p-4 text-left"
                   >
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-semibold text-navy-900">{plan.name}</p>
                       <span className="text-xs font-semibold text-slate-500">Custom</span>
                     </div>
                     <p className="mt-1 text-xs leading-5 text-slate-500">
-                      Priced for your cooperative and agreed with Rendi — ask about it from the
-                      Billing page once you are set up.
+                      Custom pricing, capacity and services agreed directly with Rendi.
                     </p>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      <Button size="sm" onClick={() => setEnterpriseDetails(plan)}>
+                        <Eye className="h-3.5 w-3.5" /> View what it includes
+                      </Button>
+                      <a
+                        href={`mailto:hello@rendi.app?subject=${encodeURIComponent(`Enterprise enquiry — ${name || 'new community'}`)}&body=${encodeURIComponent(`Community: ${name}\nOfficial email: ${email}\nOfficial phone: ${phone}\n\nWe would like to discuss a Rendi Enterprise account.`)}`}
+                        className="inline-flex h-9 items-center justify-center rounded-xl border border-blue-200 bg-white px-3 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                      >
+                        Contact Rendi
+                      </a>
+                    </div>
                   </div>
                 ) : (
                   <button
                     key={plan.id}
                     type="button"
+                    disabled={unregisteredPlanLocked(plan)}
                     onClick={() => setPlanId(plan.id)}
                     className={cn(
                       'rounded-2xl border p-4 text-left transition',
+                      unregisteredPlanLocked(plan)
+                        ? 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-60'
+                        : '',
                       planId === plan.id
                         ? 'border-blue-600 bg-blue-50/50 ring-1 ring-blue-600'
                         : 'border-slate-200 hover:border-slate-300',
@@ -445,6 +515,11 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
                         : 'Unlimited Ajo groups'}
                       {plan.trialDays > 0 ? ` · ${plan.trialDays}-day free trial` : ''}
                     </p>
+                    {unregisteredPlanLocked(plan) && (
+                      <p className="mt-2 text-xs font-semibold text-amber-700">
+                        Corporate registration is required for this plan.
+                      </p>
+                    )}
                   </button>
                 ),
               )}
@@ -463,6 +538,37 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
       )}
 
       {step === 'verify' && <VerifyStep identifier={email.trim().toLowerCase()} />}
+
+      {enterpriseDetails && (
+        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/55 p-0 sm:items-center sm:p-4" onClick={() => setEnterpriseDetails(null)}>
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-white p-6 shadow-2xl sm:rounded-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">Rendi Enterprise</p>
+                <h2 className="mt-1 text-xl font-semibold text-navy-900">Built around your organisation</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-600">We agree your member capacity, operational limits, integrations and delivery services before your account is activated.</p>
+              </div>
+              <button type="button" aria-label="Close" onClick={() => setEnterpriseDetails(null)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {[
+                'Custom member, staff, branch and Ajo limits',
+                'A branded mobile app powered by Rendi',
+                'Website and campaign landing pages',
+                'API access and custom integrations',
+                'Member and historical-data migration',
+                'Advanced reporting and reconciliation',
+                'Dedicated account manager and priority support',
+                'Tailored onboarding, training and service levels',
+              ].map((item) => <div key={item} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm font-medium text-slate-700">✓ {item}</div>)}
+            </div>
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" onClick={() => setEnterpriseDetails(null)}>Keep comparing</Button>
+              <a href={`mailto:hello@rendi.app?subject=${encodeURIComponent(`Enterprise enquiry — ${name || 'new community'}`)}&body=${encodeURIComponent(`Community: ${name}\nOfficial email: ${email}\nOfficial phone: ${phone}\n\nWe would like to discuss a Rendi Enterprise account.`)}`} className="inline-flex h-11 items-center justify-center rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700">Contact Rendi</a>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Check, CreditCard, Lock, Receipt, Sparkles, Users, Wallet } from 'lucide-react';
+import { Check, CreditCard, Eye, Lock, Receipt, Sparkles, Users, Wallet } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -24,6 +24,15 @@ import { cn, date, daysUntil, money, num } from '@/lib/format';
 import type { Money, Subscription, SubscriptionPlan } from '@/types';
 
 type Usage = { members: number; ajoGroups: number; walletBalance: Money | null };
+
+const ENTERPRISE_SERVICES = [
+  ['custom_mobile_app', 'Your own branded mobile app, powered by Rendi'],
+  ['website_landing_page', 'Website or campaign landing pages'],
+  ['api_integrations', 'API access and custom integrations'],
+  ['migration_onboarding', 'Member and historical-data migration'],
+  ['advanced_reporting', 'Advanced reporting and reconciliation'],
+  ['dedicated_support', 'Dedicated account manager and priority support'],
+] as const;
 
 /** A limit of `null` means unlimited — the plan and the snapshot both store it that way. */
 const limitLabel = (limit: number | null) => (limit === null ? 'Unlimited' : num(limit));
@@ -61,6 +70,10 @@ export function BillingClient({
   // The Enterprise conversation: a dialog, a message, a support ticket.
   const [enquiring, setEnquiring] = useState<SubscriptionPlan | null>(null);
   const [enquiryMessage, setEnquiryMessage] = useState('');
+  const [expectedMembers, setExpectedMembers] = useState('');
+  const [expectedBranches, setExpectedBranches] = useState('');
+  const [requestedServices, setRequestedServices] = useState<string[]>([]);
+  const [viewingEnterprise, setViewingEnterprise] = useState<SubscriptionPlan | null>(null);
   /**
    * Cancelling now versus at the end of the period already paid for. Two
    * genuinely different things, and the screen used to offer only one of
@@ -193,11 +206,19 @@ export function BillingClient({
   );
 
   const enquire = useMutation(
-    (message: string) => portalApi.enterpriseEnquiry(communityId, message),
+    () => portalApi.enterpriseEnquiry(communityId, {
+      message: enquiryMessage,
+      expectedMembers: expectedMembers ? Number(expectedMembers) : undefined,
+      expectedBranches: expectedBranches ? Number(expectedBranches) : undefined,
+      requestedServices,
+    }),
     {
       onSuccess: (result) => {
         setEnquiring(null);
         setEnquiryMessage('');
+        setExpectedMembers('');
+        setExpectedBranches('');
+        setRequestedServices([]);
         toast(
           'Request sent',
           'success',
@@ -811,15 +832,19 @@ export function BillingClient({
                   <div className="flex-1" />
 
                   {p.isNegotiated ? (
-                    <Button
-                      block
-                      className="mt-5"
-                      variant={current ? 'secondary' : 'primary'}
-                      disabled={current}
-                      onClick={() => setEnquiring(p)}
-                    >
-                      {current ? 'Current plan' : 'Contact support'}
-                    </Button>
+                    <div className="mt-5 grid gap-2">
+                      <Button
+                        block
+                        variant={current ? 'secondary' : 'primary'}
+                        disabled={current}
+                        onClick={() => setEnquiring(p)}
+                      >
+                        {current ? 'Current plan' : 'Contact Rendi'}
+                      </Button>
+                      <Button block variant="secondary" onClick={() => setViewingEnterprise(p)}>
+                        <Eye className="h-4 w-4" /> View capabilities
+                      </Button>
+                    </div>
                   ) : (
                     <Button
                       block
@@ -950,7 +975,7 @@ export function BillingClient({
         title={`Talk to Rendi about ${enquiring?.name ?? 'Enterprise'}`}
         confirmLabel="Send request"
         loading={enquire.pending}
-        onConfirm={() => void enquire.run(enquiryMessage)}
+        onConfirm={() => void enquire.run()}
         body={
           <div className="space-y-3">
             <p>
@@ -958,6 +983,27 @@ export function BillingClient({
               Rendi directly. Send a request and the team will reach out on the community&apos;s
               official email — you&apos;ll get a support ticket reference to follow it with.
             </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-semibold text-slate-600">
+                Expected members
+                <input type="number" min="1" value={expectedMembers} onChange={(event) => setExpectedMembers(event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" placeholder="e.g. 5,000" />
+              </label>
+              <label className="block text-xs font-semibold text-slate-600">
+                Branches or chapters
+                <input type="number" min="0" value={expectedBranches} onChange={(event) => setExpectedBranches(event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal" placeholder="e.g. 12" />
+              </label>
+            </div>
+            <fieldset>
+              <legend className="text-xs font-semibold text-slate-600">Services you want to discuss</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {ENTERPRISE_SERVICES.map(([value, label]) => (
+                  <label key={value} className="flex items-start gap-2 rounded-xl border border-slate-200 p-3 text-xs text-slate-700">
+                    <input type="checkbox" className="mt-0.5" checked={requestedServices.includes(value)} onChange={(event) => setRequestedServices((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <label className="block text-xs font-semibold text-slate-600">
               Anything that helps scope it (optional)
               <textarea
@@ -968,6 +1014,28 @@ export function BillingClient({
                 className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               />
             </label>
+          </div>
+        }
+      />
+
+      <ConfirmDialog
+        open={Boolean(viewingEnterprise)}
+        onClose={() => setViewingEnterprise(null)}
+        title="What Rendi Enterprise can include"
+        confirmLabel="Contact Rendi"
+        onConfirm={() => {
+          const plan = viewingEnterprise;
+          setViewingEnterprise(null);
+          setEnquiring(plan);
+        }}
+        body={
+          <div className="space-y-3 text-sm text-slate-600">
+            <p>Enterprise is designed around your organisation rather than a fixed public limit. Rendi agrees the price, member capacity and services with you before activation.</p>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {ENTERPRISE_SERVICES.map(([, label]) => <li key={label} className="rounded-xl bg-slate-50 p-3 font-medium text-slate-700">✓ {label}</li>)}
+              <li className="rounded-xl bg-slate-50 p-3 font-medium text-slate-700">✓ Custom member, staff, branch and Ajo limits</li>
+              <li className="rounded-xl bg-slate-50 p-3 font-medium text-slate-700">✓ Bespoke onboarding, training and service levels</li>
+            </ul>
           </div>
         }
       />

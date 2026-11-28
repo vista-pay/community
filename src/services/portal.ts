@@ -875,11 +875,26 @@ export const portalApi = {
    * Enterprise has no self-serve price — this opens a support ticket the
    * Rendi team works from, and returns the ticket reference to quote.
    */
-  enterpriseEnquiry: (communityId: string, message?: string) =>
+  enterpriseEnquiry: (
+    communityId: string,
+    details: {
+      message?: string;
+      expectedMembers?: number;
+      expectedBranches?: number;
+      requestedServices?: string[];
+    } = {},
+  ) =>
     post<{ message: string; ticketReference: string | null }>(
       '/community-subscriptions/enterprise-enquiry',
-      { communityId, ...(message?.trim() ? { message: message.trim() } : {}) },
+      {
+        communityId,
+        ...details,
+        ...(details.message?.trim() ? { message: details.message.trim() } : {}),
+      },
     ),
+
+  enterpriseAccount: (communityId: string) =>
+    get<unknown>(`/community-subscriptions/enterprise-account/${communityId}`),
 
   // ───────────────────── Entitlements & branches ─────────────────────
   //

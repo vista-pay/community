@@ -406,7 +406,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-[#F5F7FB]">
       {mustCompleteProfile && community && (
-        <VerificationProfileModal communityId={community.id} communityName={community.name} />
+        <VerificationProfileModal
+          communityId={community.id}
+          communityName={community.name}
+          isRegistered={community.isRegistered ?? null}
+          registrationNumber={community.registrationNumber ?? null}
+        />
       )}
       {mustSetUpListing && !mustCompleteProfile && (
         <div
