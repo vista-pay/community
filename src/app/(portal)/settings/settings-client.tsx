@@ -42,6 +42,12 @@ interface Community {
   organizerFeesEnabled: boolean;
   verifiedAt: string | null;
   rejectionReason: string | null;
+  verificationDocumentRequests?: Array<{
+    id: string;
+    documentType: string;
+    note: string | null;
+    status: 'PENDING' | 'SUBMITTED';
+  }>;
 }
 
 type Tab = 'profile' | 'security' | 'verification';
@@ -104,12 +110,16 @@ export function SettingsClient({ community }: { community: Community }) {
       if (!verificationFile) throw new Error('Choose an image or PDF to upload');
       if (verificationFile.size > 10 * 1024 * 1024) throw new Error('The file must be 10 MB or smaller');
       const fileUrl = await uploadImage(verificationFile, 'community-documents');
+      const requested = verificationDocumentType.startsWith('request:')
+        ? community.verificationDocumentRequests?.find((request) => `request:${request.id}` === verificationDocumentType)
+        : undefined;
       return portalApi.addDocument(communityId, {
-        name: verificationDocuments.find((document) => document.value === verificationDocumentType)?.label || verificationFile.name,
+        name: requested?.documentType || verificationDocuments.find((document) => document.value === verificationDocumentType)?.label || verificationFile.name,
         category: 'FORMS',
         visibility: 'OFFICERS',
         fileUrl,
         sizeBytes: verificationFile.size,
+        ...(requested ? { requestId: requested.id } : {}),
       });
     },
     {
@@ -320,14 +330,27 @@ export function SettingsClient({ community }: { community: Community }) {
                       {community.rejectionReason}
                     </Callout>
                   )}
+                  {!!community.verificationDocumentRequests?.length && (
+                    <div className="mt-3 space-y-2">
+                      {community.verificationDocumentRequests.map((request) => (
+                        <div key={request.id} className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+                          <span><strong className="text-navy-900">{request.documentType}</strong>{request.note ? <span className="block text-slate-500">{request.note}</span> : null}</span>
+                          <Badge tone={request.status === 'SUBMITTED' ? 'green' : 'amber'}>{request.status === 'SUBMITTED' ? 'Submitted' : 'Required'}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <label className="mt-3 block text-xs font-semibold text-slate-600">
                     Which document are you uploading?
                     <select value={verificationDocumentType} onChange={(event) => setVerificationDocumentType(event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-navy-900">
                       <option value="">Select a document…</option>
+                      {community.verificationDocumentRequests?.filter((request) => request.status === 'PENDING').map((request) => (
+                        <option key={request.id} value={`request:${request.id}`}>Requested: {request.documentType}</option>
+                      ))}
                       {verificationDocuments.map((document) => <option key={document.value} value={document.value}>{document.label}</option>)}
                     </select>
                   </label>
-                  {verificationDocumentType && <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-900">{verificationDocuments.find((document) => document.value === verificationDocumentType)?.help}</p>}
+                  {verificationDocumentType && <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-900">{verificationDocumentType.startsWith('request:') ? community.verificationDocumentRequests?.find((request) => `request:${request.id}` === verificationDocumentType)?.note || 'Upload a clear image or PDF for this requested item.' : verificationDocuments.find((document) => document.value === verificationDocumentType)?.help}</p>}
                   <input
                     className="mt-3 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:font-semibold"
                     type="file"

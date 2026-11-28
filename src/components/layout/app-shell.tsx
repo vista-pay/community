@@ -218,7 +218,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
       { href: '/approvals' as Route, label: 'Approvals', icon: ShieldCheck, countKey: 'approvals' },
       { href: '/governance', label: 'Meetings & votes', icon: CalendarDays, countKey: 'governance' },
       { href: '/communications', label: 'Communications', icon: MessagesSquare, countKey: 'communications' },
-      { href: '/listing', label: 'Public listing', icon: Globe, countKey: 'listing' },
+      { href: '/listing', label: 'Community listing', icon: Globe, countKey: 'listing' },
     ],
   },
   {

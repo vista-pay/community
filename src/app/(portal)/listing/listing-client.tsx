@@ -68,11 +68,13 @@ export function ListingClient({ initial }: { initial: Listing }) {
   const [requireIdCheck, setRequireIdCheck] = useState(listing.requireIdCheck);
   const [showMemberCount, setShowMemberCount] = useState(listing.showMemberCount);
   const [showLocation, setShowLocation] = useState(listing.showLocation);
+  const [visibility, setVisibility] = useState<'PUBLIC' | 'UNLISTED'>(listing.visibility);
 
   const payload = () => ({
     tagline: tagline.trim(),
     category: category.trim(),
     about: about.trim(),
+    visibility,
     joinMode,
     entryFee,
     requirements: requirements
@@ -107,7 +109,13 @@ export function ListingClient({ initial }: { initial: Listing }) {
     },
     {
       onSuccess: () => {
-        toast('Listing published', 'success', 'Your community is now visible in Discover.');
+        toast(
+          visibility === 'PUBLIC' ? 'Public listing published' : 'Private listing saved',
+          'success',
+          visibility === 'PUBLIC'
+            ? 'Your community is now visible in Discover.'
+            : 'Your community remains private and will not appear in Discover.',
+        );
         // Back to the dashboard — and refresh so the server re-reads the
         // session: the setup mandate clears on publish, and a stale layout
         // would otherwise still show the blocking modal.
@@ -166,8 +174,8 @@ export function ListingClient({ initial }: { initial: Listing }) {
   return (
     <>
       <PageHeader
-        title="Public listing"
-        subtitle="How your community appears to people searching in the Rendi app"
+        title="Community listing"
+        subtitle="Choose whether your community is public in Discover or kept private"
         actions={
           <>
             {listing.status === 'LIVE' && (
@@ -198,9 +206,9 @@ export function ListingClient({ initial }: { initial: Listing }) {
       />
 
       {mandated && (
-        <Callout tone="info" className="mb-6" title="Your community is verified — publish your listing to continue">
-          Every verified community must set up its public listing page before using the rest of the
-          portal. Add your logo, tagline, category and joining terms below, then submit for review.
+        <Callout tone="info" className="mb-6" title="Your community is verified — choose its visibility">
+          Complete the community profile, then choose Public to appear in Discover or Private to
+          keep it available only to existing and invited members.
         </Callout>
       )}
 
@@ -231,6 +239,32 @@ export function ListingClient({ initial }: { initial: Listing }) {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          <Card>
+            <CardHeader title="Who can find this community?" />
+            <div className="px-5 py-4">
+              <Field
+                label="Listing visibility"
+                htmlFor="li-visibility"
+                hint={
+                  visibility === 'PUBLIC'
+                    ? 'Anyone can find this community in Discover and request to join.'
+                    : 'This community will not appear in Discover. Existing and invited members keep access.'
+                }
+              >
+                <Select
+                  id="li-visibility"
+                  value={visibility}
+                  onChange={(event) =>
+                    setVisibility(event.target.value as 'PUBLIC' | 'UNLISTED')
+                  }
+                >
+                  <option value="UNLISTED">Private</option>
+                  <option value="PUBLIC">Public</option>
+                </Select>
+              </Field>
+            </div>
+          </Card>
+
           <Card>
             <CardHeader title="What people see" />
             <div className="space-y-4 px-5 py-4">
@@ -459,8 +493,9 @@ export function ListingClient({ initial }: { initial: Listing }) {
             <Card>
               <div className="px-5 py-4">
                 <p className="text-[13px] text-slate-600">
-                  Publish the listing and it appears in Discover immediately — your community is
-                  already verified, so no further approval is needed.
+                  {visibility === 'PUBLIC'
+                    ? 'Publish publicly to appear in Discover immediately. Your community is already verified, so no further approval is needed.'
+                    : 'Finish setup privately. The community will not appear in Discover, and you can make it public later.'}
                 </p>
                 <Button
                   className="mt-3"
@@ -470,7 +505,7 @@ export function ListingClient({ initial }: { initial: Listing }) {
                   icon={<Send className="h-4 w-4" />}
                   onClick={() => void submit.run()}
                 >
-                  Publish listing
+                  {visibility === 'PUBLIC' ? 'Publish publicly' : 'Keep community private'}
                 </Button>
                 {!unverified && (!tagline || !about || !category) && (
                   <p className="mt-2 text-xs text-slate-500">

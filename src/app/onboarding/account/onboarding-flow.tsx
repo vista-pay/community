@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Building2, Check, CreditCard, Eye, MailCheck, ShieldCheck, UserRound, X } from 'lucide-react';
-import { Button, Callout, Field, Input, PasswordInput, Segmented, Select } from '@/components/ui';
+import { Button, Callout, Field, Input, PasswordInput, Segmented, Select, Textarea } from '@/components/ui';
 import { post } from '@/lib/api';
 import { cn } from '@/lib/format';
 
@@ -90,6 +90,10 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
   const [plans, setPlans] = useState<OnboardingPlan[]>([]);
   const [planId, setPlanId] = useState<string | null>(null);
   const [enterpriseDetails, setEnterpriseDetails] = useState<OnboardingPlan | null>(null);
+  const [enterpriseExpectedMembers, setEnterpriseExpectedMembers] = useState('');
+  const [enterpriseExpectedBranches, setEnterpriseExpectedBranches] = useState('');
+  const [enterpriseServices, setEnterpriseServices] = useState<string[]>([]);
+  const [enterpriseMessage, setEnterpriseMessage] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -172,6 +176,14 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
       registrarEmail: registrarEmail.trim().toLowerCase(),
       registrarPhone: registrarPhone.trim(),
       ...(planId ? { planId } : {}),
+      ...(plans.find((plan) => plan.id === planId)?.isNegotiated
+        ? {
+            ...(enterpriseExpectedMembers ? { enterpriseExpectedMembers: Number(enterpriseExpectedMembers) } : {}),
+            ...(enterpriseExpectedBranches ? { enterpriseExpectedBranches: Number(enterpriseExpectedBranches) } : {}),
+            enterpriseRequestedServices: enterpriseServices,
+            ...(enterpriseMessage.trim() ? { enterpriseMessage: enterpriseMessage.trim() } : {}),
+          }
+        : {}),
     };
 
     setLoading(true);
@@ -472,12 +484,13 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
                       <Button size="sm" onClick={() => setEnterpriseDetails(plan)}>
                         <Eye className="h-3.5 w-3.5" /> View what it includes
                       </Button>
-                      <a
-                        href={`mailto:hello@rendi.app?subject=${encodeURIComponent(`Enterprise enquiry — ${name || 'new community'}`)}&body=${encodeURIComponent(`Community: ${name}\nOfficial email: ${email}\nOfficial phone: ${phone}\n\nWe would like to discuss a Rendi Enterprise account.`)}`}
+                      <button
+                        type="button"
+                        onClick={() => setEnterpriseDetails(plan)}
                         className="inline-flex h-9 items-center justify-center rounded-xl border border-blue-200 bg-white px-3 text-xs font-semibold text-blue-700 hover:bg-blue-50"
                       >
                         Contact Rendi
-                      </a>
+                      </button>
                     </div>
                   </div>
                 ) : (
@@ -562,9 +575,30 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
                 'Tailored onboarding, training and service levels',
               ].map((item) => <div key={item} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm font-medium text-slate-700">✓ {item}</div>)}
             </div>
+            <div className="mt-5 grid gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+              <Field label="Expected members" htmlFor="enterprise-members">
+                <Input id="enterprise-members" type="number" min="1" value={enterpriseExpectedMembers} onChange={(event) => setEnterpriseExpectedMembers(event.target.value)} placeholder="e.g. 5,000" />
+              </Field>
+              <Field label="Expected branches" htmlFor="enterprise-branches">
+                <Input id="enterprise-branches" type="number" min="0" value={enterpriseExpectedBranches} onChange={(event) => setEnterpriseExpectedBranches(event.target.value)} placeholder="e.g. 12" />
+              </Field>
+              <fieldset className="sm:col-span-2">
+                <legend className="text-xs font-semibold text-slate-600">Services to discuss</legend>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {[['custom_mobile_app', 'Branded mobile app'], ['website_landing_page', 'Website / landing pages'], ['api_access', 'API and integrations'], ['migration_onboarding', 'Member-data migration'], ['advanced_reporting', 'Advanced reporting'], ['dedicated_support', 'Dedicated account manager']].map(([value, label]) => (
+                    <label key={value} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700">
+                      <input type="checkbox" checked={enterpriseServices.includes(value)} onChange={(event) => setEnterpriseServices((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} /> {label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="text-xs font-semibold text-slate-600 sm:col-span-2">Anything else we should plan for?
+                <Textarea value={enterpriseMessage} onChange={(event) => setEnterpriseMessage(event.target.value)} rows={3} className="mt-1" placeholder="Timeline, integrations, support or rollout requirements" />
+              </label>
+            </div>
             <div className="mt-6 flex flex-wrap justify-end gap-2">
               <Button variant="secondary" onClick={() => setEnterpriseDetails(null)}>Keep comparing</Button>
-              <a href={`mailto:hello@rendi.app?subject=${encodeURIComponent(`Enterprise enquiry — ${name || 'new community'}`)}&body=${encodeURIComponent(`Community: ${name}\nOfficial email: ${email}\nOfficial phone: ${phone}\n\nWe would like to discuss a Rendi Enterprise account.`)}`} className="inline-flex h-11 items-center justify-center rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700">Contact Rendi</a>
+              <Button onClick={() => { setPlanId(enterpriseDetails.id); setEnterpriseDetails(null); }}>Use Enterprise and continue</Button>
             </div>
           </div>
         </div>
