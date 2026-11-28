@@ -32,6 +32,10 @@ export async function POST(req: NextRequest) {
       // The plan chosen at onboarding. Omitted means the base plan — every
       // community is on a plan from creation.
       ...(body.planId ? { planId: body.planId } : {}),
+      ...(body.enterpriseExpectedMembers ? { enterpriseExpectedMembers: body.enterpriseExpectedMembers } : {}),
+      ...(body.enterpriseExpectedBranches ? { enterpriseExpectedBranches: body.enterpriseExpectedBranches } : {}),
+      ...(Array.isArray(body.enterpriseRequestedServices) ? { enterpriseRequestedServices: body.enterpriseRequestedServices } : {}),
+      ...(body.enterpriseMessage ? { enterpriseMessage: body.enterpriseMessage } : {}),
     }),
     cache: 'no-store',
   });

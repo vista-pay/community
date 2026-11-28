@@ -71,6 +71,7 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
   // ── Step 1 · the community ──
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [registeredCommunityId, setRegisteredCommunityId] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
   const [country, setCountry] = useState('NGA');
   const [isRegistered, setIsRegistered] = useState<boolean | null>(null);
@@ -208,6 +209,7 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.message ?? 'Could not register this community.');
+      setRegisteredCommunityId(json?.data?.community?.id ?? json?.community?.id ?? null);
       setTouched(false);
       setStep('verify');
       setLoading(false);
@@ -550,7 +552,7 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
         </StepFrame>
       )}
 
-      {step === 'verify' && <VerifyStep identifier={email.trim().toLowerCase()} />}
+      {step === 'verify' && <VerifyStep identifier={email.trim().toLowerCase()} communityId={registeredCommunityId} password={password} onEmailChanged={setEmail} />}
 
       {enterpriseDetails && (
         <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/55 p-0 sm:items-center sm:p-4" onClick={() => setEnterpriseDetails(null)}>
@@ -709,12 +711,14 @@ function StepFrame({
 
 // ───────────────────────── 4. Confirm the official email ─────────────────────────
 
-function VerifyStep({ identifier }: { identifier: string }) {
+function VerifyStep({ identifier, communityId, password, onEmailChanged }: { identifier: string; communityId: string | null; password: string; onEmailChanged: (email: string) => void }) {
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [newEmail, setNewEmail] = useState(identifier);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -769,6 +773,27 @@ function VerifyStep({ identifier }: { identifier: string }) {
     }
   }
 
+  async function changeEmail() {
+    if (!communityId || emailBad(newEmail) || loading) return;
+    setLoading(true); setError(null); setNotice(null);
+    try {
+      const res = await fetch('/api/community-onboarding/change-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ communityId, email: newEmail.trim().toLowerCase(), password }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.message ?? 'Could not change the email address.');
+      const corrected = newEmail.trim().toLowerCase();
+      onEmailChanged(corrected);
+      setEditingEmail(false);
+      setOtp('');
+      setNotice(`Email corrected. A new code was sent to ${corrected}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not change the email address.');
+    } finally { setLoading(false); }
+  }
+
   return (
     <>
       <div className="border-b border-slate-200 px-6 py-6 sm:px-8">
@@ -779,11 +804,14 @@ function VerifyStep({ identifier }: { identifier: string }) {
         <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
           We sent a six-digit code to {identifier}. Enter it to activate the community account.
         </p>
+        <button type="button" onClick={() => { setNewEmail(identifier); setEditingEmail(true); }} className="mt-3 text-sm font-semibold text-blue-700 underline underline-offset-2">Wrong email? Change it</button>
       </div>
 
       <form className="space-y-5 px-6 py-6 sm:px-8" onSubmit={submit} noValidate>
         {error && <Callout tone="danger">{error}</Callout>}
         {notice && <Callout tone="info">{notice}</Callout>}
+
+        {editingEmail && <div className="rounded-xl border border-blue-200 bg-blue-50 p-4"><Field label="Correct official email" htmlFor="ob-correct-email" required><Input id="ob-correct-email" type="email" value={newEmail} onChange={(event) => setNewEmail(event.target.value)} autoFocus /></Field><div className="mt-3 flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setEditingEmail(false)}>Cancel</Button><Button type="button" onClick={() => void changeEmail()} disabled={emailBad(newEmail)} loading={loading}>Save and send new code</Button></div></div>}
 
         <Field label="Verification code" htmlFor="ob-otp" required>
           <Input
