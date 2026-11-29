@@ -30,6 +30,7 @@ import { useCommunityId } from '@/components/providers/session-provider';
 import { portalApi } from '@/services/portal';
 import { date, humanise, num, relative } from '@/lib/format';
 import { downloadCsv } from '@/lib/csv';
+import { downloadTxt, printPdf, type ExportRow } from '@/lib/export';
 import type { ActivityCategory, ActivityEntry, ActivityFeed } from '@/types';
 
 const PAGE_SIZE = 50;
@@ -58,6 +59,7 @@ export function ActivityClient({ initial }: { initial?: ActivityFeed }) {
   const [search, setSearch] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [exportOpen, setExportOpen] = useState(false);
 
   // Typing a word should not fire a request per keystroke; the server is
   // doing three ILIKEs across a table that only grows.
@@ -82,6 +84,22 @@ export function ActivityClient({ initial }: { initial?: ActivityFeed }) {
   const entries = feed?.entries ?? [];
   const total = feed?.total ?? 0;
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const exportRows: ExportRow[] = entries.map((entry) => ({
+    When: date(entry.at, 'datetime'),
+    Action: humanise(entry.action),
+    Area: CATEGORY[entry.category].label,
+    Entity: humanise(entry.entityType),
+    Who: entry.actorName ?? entry.actorType,
+    Reason: entry.reason ?? '',
+  }));
+
+  const exportPage = (format: 'csv' | 'txt' | 'pdf') => {
+    setExportOpen(false);
+    if (format === 'pdf') return printPdf('Community activity', exportRows);
+    if (format === 'txt') return downloadTxt('community-activity.txt', exportRows);
+    return downloadCsv('community-activity.csv', exportRows);
+  };
 
   /** Any filter change invalidates the page number it was read on. */
   const resetTo = <T,>(setter: (value: T) => void) => (value: T) => {
@@ -139,25 +157,32 @@ export function ActivityClient({ initial }: { initial?: ActivityFeed }) {
             : `${num(total)} recorded action${total === 1 ? '' : 's'} across the community portal`
         }
         actions={
-          <Button
-            variant="secondary"
-            disabled={entries.length === 0}
-            onClick={() =>
-              downloadCsv(
-                'community-activity.csv',
-                entries.map((entry) => ({
-                  When: date(entry.at, 'datetime'),
-                  Action: humanise(entry.action),
-                  Area: CATEGORY[entry.category].label,
-                  Entity: humanise(entry.entityType),
-                  Who: entry.actorName ?? entry.actorType,
-                  Reason: entry.reason ?? '',
-                })),
-              )
-            }
-          >
-            <Download className="h-4 w-4" /> Export this page
-          </Button>
+          <div className="relative">
+            <Button
+              variant="secondary"
+              disabled={entries.length === 0}
+              aria-haspopup="menu"
+              aria-expanded={exportOpen}
+              onClick={() => setExportOpen((open) => !open)}
+            >
+              <Download className="h-4 w-4" /> Export this page
+            </Button>
+            {exportOpen ? (
+              <div className="absolute right-0 z-20 mt-2 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl" role="menu">
+                {(['pdf', 'txt', 'csv'] as const).map((format) => (
+                  <button
+                    key={format}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => exportPage(format)}
+                    className="block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Export as {format.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
         }
       />
 
