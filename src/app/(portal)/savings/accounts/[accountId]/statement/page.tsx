@@ -1,16 +1,11 @@
-import { communityGet } from '@/server/portal-data';
-import type { SavingsStatement } from '@/types';
-import { SavingsStatementClient } from './savings-statement-client';
+import { redirect } from 'next/navigation';
 
+/** Legacy route for an account statement. */
 export default async function SavingsStatementPage({
-  params,
+ params,
 }: {
-  params: Promise<{ accountId: string }>;
+ params: Promise<{ accountId: string }>;
 }) {
-  const { accountId } = await params;
-  const statement = await communityGet<SavingsStatement>(
-    `/portal/savings/accounts/${accountId}`,
-  );
-
-  return <SavingsStatementClient statement={statement} />;
+ const { accountId } = await params;
+ redirect(`/assets/savings/accounts/${accountId}/statement`);
 }

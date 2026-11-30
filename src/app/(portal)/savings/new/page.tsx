@@ -1,5 +1,6 @@
-import type { Metadata } from 'next';
-import { SavingsProductForm } from './savings-product-form';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'New savings product' };
-export default function NewSavingsProductPage() { return <SavingsProductForm />; }
+/** Legacy route for the product creation form; see /assets/savings/new. */
+export default function NewSavingsProductPage() {
+ redirect('/assets/savings/new');
+}

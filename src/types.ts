@@ -2796,10 +2796,80 @@ export interface RendiAiConversationSummary {
 }
 
 export interface RendiAiConversationDetail extends RendiAiConversationSummary {
-  messages: Array<{
-    id: string;
-    role: "user" | "model";
-    text: string;
-    createdAt: string;
-  }>;
+ messages: Array<{
+ id: string;
+ role: "user" | "model";
+ text: string;
+ createdAt: string;
+ }>;
+}
+
+// ───────────────────────────── Assets ─────────────────────────────
+
+export interface ShareMovement {
+ id: string;
+ communityId: string;
+ memberId: string;
+ type: 'PURCHASE' | 'REDEMPTION';
+ shares: number;
+ pricePerShare: Money;
+ amount: Money;
+ currencyCode: string;
+ reference: string;
+ note: string | null;
+ recordedById: string;
+ journalEntryId: string | null;
+ createdAt: IsoDate;
+ member?: {
+ id: string;
+ memberCode: string | null;
+ user: { email: string; profile: { firstName: string | null; lastName: string | null } | null };
+ };
+}
+
+export interface ShareHolding {
+ memberId: string;
+ memberName: string;
+ shares: number;
+ value: Money;
+}
+
+export interface SharesOverview {
+ movements: ShareMovement[];
+ holdings: ShareHolding[];
+ totals: {
+ outstandingShares: number;
+ shareCapital: Money;
+ purchased: Money;
+ redeemed: Money;
+ };
+}
+
+export interface Investment {
+ id: string;
+ communityId: string;
+ name: string;
+ institution: string;
+ instrumentType: string;
+ currencyCode: string;
+ principal: Money;
+ returns: Money;
+ returnedPrincipal: Money;
+ placedAt: IsoDate;
+ maturityAt: IsoDate | null;
+ status: 'ACTIVE' | 'MATURED' | 'CLOSED';
+ note: string | null;
+ recordedById: string;
+ journalEntryId: string | null;
+ createdAt: IsoDate;
+ updatedAt: IsoDate;
+}
+
+export interface InvestmentsOverview {
+ investments: Investment[];
+ totals: {
+ activeCount: number;
+ placed: Money;
+ returns: Money;
+ };
 }

@@ -73,7 +73,7 @@ export function SavingsClient({
               Open member account
             </Button>
           ) : (
-            <LinkButton href={'/savings/new' as never} icon={<Plus className="h-4 w-4" />}>New product</LinkButton>
+            <LinkButton href={'/assets/savings/new' as never} icon={<Plus className="h-4 w-4" />}>New product</LinkButton>
           )
         }
       />
@@ -185,7 +185,7 @@ export function SavingsClient({
                       <LinkButton
                         size="xs"
                         variant="ghost"
-                        href={`/savings/accounts/${a.id}/statement` as Route}
+                        href={`/assets/savings/accounts/${a.id}/statement` as Route}
                       >
                         Statement
                       </LinkButton>
@@ -215,12 +215,12 @@ export function SavingsClient({
                   icon={<PiggyBank className="h-5 w-5" />}
                   title="No savings products"
                   body="A product sets the interest rate, the minimum balance and whether members can withdraw."
-                    action={<LinkButton href={'/savings/new' as never}>Create a product</LinkButton>}
+                    action={<LinkButton href={'/assets/savings/new' as never}>Create a product</LinkButton>}
                 />
               </Card>
             ) : (
               (products.data ?? []).map((p) => (
-                <Link key={p.id} href={`/savings/products/${p.id}` as Route} className="group rounded-xl focus-ring">
+                <Link key={p.id} href={`/assets/savings/products/${p.id}` as Route} className="group rounded-xl focus-ring">
                   <Card className="h-full overflow-hidden transition-all group-hover:-translate-y-0.5 group-hover:border-brand-200 group-hover:shadow-md">
                     <div className="flex items-start justify-between gap-4 border-b border-slate-100 p-5">
                       <div className="min-w-0"><div className="flex items-center gap-2"><h2 className="truncate font-semibold text-navy-900">{savingsProductName(p.name)}</h2><Badge tone={p.isActive ? 'green' : 'amber'}>{p.isActive ? 'Active' : 'Paused'}</Badge></div><p className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 text-slate-500">{p.description || 'No description added yet.'}</p></div>

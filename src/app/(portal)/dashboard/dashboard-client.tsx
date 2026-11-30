@@ -189,7 +189,7 @@ export function DashboardClient({ initial }: { initial: DashboardData }) {
               label="Savings accounts"
               value={metrics.activeSavingsAccounts}
               hint="Active"
-              href="/savings"
+              href="/assets/savings"
             />
             <PulseMetric
               icon={Sparkles}
@@ -341,7 +341,7 @@ function ActionList({ data }: { data: DashboardData }) {
       count: data.actions.savingsWithdrawalsAwaitingReview ?? 0,
       icon: PiggyBank,
       label: 'Savings withdrawal requests awaiting review',
-      href: '/savings' as Route,
+      href: '/assets/savings' as Route,
     },
     {
       key: 'loans',

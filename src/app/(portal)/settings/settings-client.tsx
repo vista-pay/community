@@ -104,8 +104,11 @@ export function SettingsClient({ community }: { community: Community }) {
     },
   );
 
-  const submitEvidence = useMutation(
-    async () => {
+ const verificationDocuments =
+ isRegistered === true ? CORPORATE_VERIFICATION_DOCUMENTS : PERSONAL_VERIFICATION_DOCUMENTS;
+
+ const submitEvidence = useMutation(
+ async () => {
       if (!verificationDocumentType) throw new Error('Choose the document you are submitting');
       if (!verificationFile) throw new Error('Choose an image or PDF to upload');
       if (verificationFile.size > 10 * 1024 * 1024) throw new Error('The file must be 10 MB or smaller');
@@ -130,13 +133,9 @@ export function SettingsClient({ community }: { community: Community }) {
       },
       onError: (message) => toast('Could not upload the document', 'error', message),
     },
-  );
+ );
 
-  const verificationDocuments =
-    isRegistered === true ? CORPORATE_VERIFICATION_DOCUMENTS : PERSONAL_VERIFICATION_DOCUMENTS;
-
-
-  return (
+ return (
     <>
       <PageHeader
         title="Settings"

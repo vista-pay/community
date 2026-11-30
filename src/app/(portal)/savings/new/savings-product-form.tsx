@@ -43,7 +43,7 @@ export function SavingsProductForm() {
 
   const create = useMoneyOutOtp<SavingsProductPayload>({
     perform: (extra, payload) => portalApi.createSavingsProduct(communityId, payload, extra),
-    onDone: () => router.push('/savings'),
+    onDone: () => router.push('/assets/savings'),
     successMessage: 'Savings product created',
   });
 
@@ -61,7 +61,7 @@ export function SavingsProductForm() {
   const withdrawalLabel = policy === 'LOCKED' ? 'No withdrawals' : policy === 'NOTICE' ? `${notice || 0} days notice` : 'Any time';
 
   return <>
-    <PageHeader title={name.trim() || 'New savings product'} subtitle="Savings product setup" breadcrumb={<Link href="/savings" className="inline-flex items-center gap-1.5 hover:text-navy-900"><ArrowLeft className="h-3.5 w-3.5" />Savings</Link>} />
+    <PageHeader title={name.trim() || 'New savings product'} subtitle="Savings product setup" breadcrumb={<Link href="/assets/savings" className="inline-flex items-center gap-1.5 hover:text-navy-900"><ArrowLeft className="h-3.5 w-3.5" />Savings</Link>} />
 
     <div className="grid gap-5 lg:grid-cols-[1.25fr_0.75fr]">
       <Card className="overflow-hidden">

@@ -335,26 +335,29 @@ export function BillingClient({
   const includedCount = entitlements?.features.length ?? 0;
   const totalFeatures = featureMatrix.reduce((sum, [, rows]) => sum + rows.length, 0);
 
-  /**
-   * How far through the paid period they are, for the renewal bar.
-   *
-   * Measured in whole days and rounded to a whole percent on purpose: this
-   * component is server-rendered and then hydrated, and a millisecond-precise
-   * figure differs between the two renders — which React reports as a
-   * hydration mismatch on the bar's inline width. Day granularity is also all
-   * the bar can honestly show.
-   */
-  const periodPct = (() => {
-    if (!subscription || !periodEnd) return 0;
-    const DAY = 86_400_000;
-    const start = new Date(subscription.currentPeriodStart).getTime();
-    const end = new Date(periodEnd).getTime();
-    if (end <= start) return 100;
-    const totalDays = Math.max(1, Math.round((end - start) / DAY));
-    const elapsedDays = Math.round((Date.now() - start) / DAY);
-    return Math.min(100, Math.max(0, Math.round((elapsedDays / totalDays) * 100)));
-  })();
-  const daysLeft = periodEnd ? Math.max(0, daysUntil(periodEnd)) : 0;
+/**
+ * How far through the paid period they are, for the renewal bar.
+ *
+ * Measured in whole days and rounded to a whole percent on purpose: this
+ * component is server-rendered and then hydrated, and a millisecond-precise
+ * figure differs between the two renders — which React reports as a
+ * hydration mismatch on the bar's inline width. Day granularity is also all
+ * the bar can honestly show.
+ *
+ * `daysUntil` owns the one calendar "now" used across this screen, so the
+ * bar, the days-left figure and the dates beside them cannot disagree.
+ */
+const daysLeft = periodEnd ? Math.max(0, daysUntil(periodEnd)) : 0;
+const periodPct = (() => {
+ if (!subscription || !periodEnd) return 0;
+ const DAY = 86_400_000;
+ const start = new Date(subscription.currentPeriodStart).getTime();
+ const end = new Date(periodEnd).getTime();
+ if (end <= start) return 100;
+ const totalDays = Math.max(1, Math.round((end - start) / DAY));
+ const elapsedDays = Math.max(0, totalDays - daysLeft);
+ return Math.min(100, Math.max(0, Math.round((elapsedDays / totalDays) * 100)));
+})();
 
   /** How long the tier stays open while an invoice goes unpaid. */
   const graceDaysLeft =

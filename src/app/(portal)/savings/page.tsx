@@ -1,16 +1,9 @@
-import type { Metadata } from 'next';
-import { communityGet } from '@/server/portal-data';
-import type { MemberRow, SavingsOverview, SavingsProduct } from '@/types';
-import { SavingsClient } from './savings-client';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'Savings' };
-
-export default async function SavingsPage() {
-  const [overview, products, members] = await Promise.all([
-    communityGet<SavingsOverview>('/portal/savings/accounts'),
-    communityGet<SavingsProduct[]>('/portal/savings/products'),
-    communityGet<MemberRow[]>('/members'),
-  ]);
-
-  return <SavingsClient initial={{ overview, products, members }} />;
+/**
+ * Savings lives under Assets now. This path stays so existing bookmarks and
+ * links into a member's statement keep working.
+ */
+export default function SavingsPage() {
+ redirect('/assets/savings');
 }

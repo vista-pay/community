@@ -224,7 +224,7 @@ function FeesSection({
           <EmptyState
             icon={<PiggyBank className="h-5 w-5" />}
             title="No savings products"
-            body="Create one on the Savings screen, then set its terms here."
+            body="Create one on the Assets → Savings screen, then set its terms here."
           />
         ) : (
           <div className="divide-y divide-slate-100">

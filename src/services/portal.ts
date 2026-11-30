@@ -12,10 +12,13 @@ import { del, get, getBlob, patch, post, postBlob } from '@/lib/api';
 import type { MoneyOutExtra } from '@/components/money-out-otp';
 import type { UploadedFile } from '@/lib/upload';
 import type {
-  AccountLedger,
-  AccountOfficerCard,
-  AccountOfficerMessage,
-  AccountingPeriod,
+ AccountLedger,
+ AccountOfficerCard,
+ AccountOfficerMessage,
+ AccountingPeriod,
+ Investment,
+ InvestmentsOverview,
+ SharesOverview,
   BranchAccess,
   BranchDetail,
   BranchesOverview,
@@ -85,10 +88,11 @@ import type {
   SavingsOverview,
   SavingsProduct,
   SavingsStatement,
-  SavingsWithdrawalRequestRow,
-  ServiceCatalogItem,
-  ServiceRequest,
-  Statements,
+ SavingsWithdrawalRequestRow,
+ ServiceCatalogItem,
+ ServiceRequest,
+ ShareMovement,
+ Statements,
   StaffInvitation,
   Subscription,
   SubscriptionPlan,
@@ -636,9 +640,47 @@ export const portalApi = {
       reduceBalance?: boolean;
       note?: string;
     },
-  ) => post<unknown>(path(communityId, `/portal/savings/accounts/${accountId}/entries`), body),
+ ) => post<unknown>(path(communityId, `/portal/savings/accounts/${accountId}/entries`), body),
 
-  // ───────────────────────────── Lending ─────────────────────────────
+ // ───────────────────────────── Assets ─────────────────────────────
+
+ shares: (communityId: string) => get<SharesOverview>(path(communityId, '/portal/assets/shares')),
+
+ recordShareMovement: (
+ communityId: string,
+ body: {
+ type: 'PURCHASE' | 'REDEMPTION';
+ memberId: string;
+ shares: number;
+ pricePerShare: string;
+ recordedAt?: string;
+ note?: string;
+ },
+ ) => post<ShareMovement>(path(communityId, '/portal/assets/shares'), body),
+
+ investments: (communityId: string) =>
+ get<InvestmentsOverview>(path(communityId, '/portal/assets/investments')),
+
+ createInvestment: (
+ communityId: string,
+ body: {
+ name: string;
+ institution: string;
+ instrumentType: string;
+ principal: string;
+ placedAt: string;
+ maturityAt?: string;
+ note?: string;
+ },
+ ) => post<Investment>(path(communityId, '/portal/assets/investments'), body),
+
+ recordInvestmentReturn: (
+ communityId: string,
+ investmentId: string,
+ body: { principal: string; returns: string; returnedAt?: string; note?: string },
+ ) => post<Investment>(path(communityId, `/portal/assets/investments/${investmentId}/returns`), body),
+
+ // ───────────────────────────── Lending ─────────────────────────────
 
   loanProducts: (communityId: string) =>
     get<LoanProduct[]>(path(communityId, '/loan-products')),

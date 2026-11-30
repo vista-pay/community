@@ -79,7 +79,7 @@ export function SavingsStatementClient({ statement }: { statement: SavingsStatem
         title={`${statement.memberName}'s statement`}
         subtitle={`${statement.accountNumber} · ${savingsProductName(statement.product.name)}`}
         breadcrumb={
-          <Link href={'/savings' as Route} className="hover:text-navy-700">
+          <Link href={'/assets/savings' as Route} className="hover:text-navy-700">
             Savings
           </Link>
         }

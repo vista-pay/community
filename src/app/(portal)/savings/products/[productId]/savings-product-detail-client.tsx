@@ -47,7 +47,7 @@ export function SavingsProductDetailClient({ product, accounts }: { product: Sav
     <PageHeader
       title={savingsProductName(product.name)}
       subtitle="Savings product settings and member accounts"
-      breadcrumb={<Link href="/savings" className="inline-flex items-center gap-1.5 hover:text-navy-900"><ArrowLeft className="h-3.5 w-3.5" />Savings</Link>}
+      breadcrumb={<Link href="/assets/savings" className="inline-flex items-center gap-1.5 hover:text-navy-900"><ArrowLeft className="h-3.5 w-3.5" />Savings</Link>}
       actions={!editing ? <Button variant="secondary" icon={<Edit3 className="h-4 w-4" />} onClick={() => setEditing(true)}>Edit product</Button> : undefined}
     />
 

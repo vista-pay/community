@@ -660,7 +660,7 @@ function RejectedRows({
                   <LinkButton
                     size="sm"
                     variant="secondary"
-                    href={(productKindFor(slug) === 'loans' ? '/loans/new' : '/savings/new') as Route}
+                    href={(productKindFor(slug) === 'loans' ? '/loans/new' : '/assets/savings/new') as Route}
                   >
                     Create &ldquo;{group.missingProduct}&rdquo;
                   </LinkButton>

@@ -63,10 +63,14 @@ export function useRealtimeEvent(
   onEvent: (payload: { communityId?: string; at?: string }) => void,
   enabled = true,
 ) {
-  // Held in a ref so a caller passing an inline function does not tear the
-  // subscription down and build it up on every render.
-  const handler = useRef(onEvent);
-  handler.current = onEvent;
+ // Held in a ref so a caller passing an inline function does not tear the
+ // subscription down and build it up on every render. Updated in an effect,
+ // never during render: writing a ref mid-render makes the value unstable
+ // under concurrent rendering.
+ const handler = useRef(onEvent);
+ useEffect(() => {
+ handler.current = onEvent;
+ }, [onEvent]);
 
   useEffect(() => {
     if (!enabled) return;

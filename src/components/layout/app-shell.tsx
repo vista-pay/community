@@ -127,7 +127,18 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
           { href: '/contributions/transactions', label: 'Transactions', icon: ReceiptText, countKey: 'contributions' },
         ],
       },
-      { href: '/savings', label: 'Savings', icon: PiggyBank, countKey: 'savings' },
+      {
+ href: '/assets',
+ label: 'Assets',
+ icon: Landmark,
+ exact: true,
+ countKey: 'savings',
+ children: [
+ { href: '/assets/shares', label: 'Shares', icon: Users, countKey: 'savings' },
+ { href: '/assets/investment', label: 'Investment', icon: TrendingUp, countKey: 'savings' },
+ { href: '/assets/savings', label: 'Savings', icon: PiggyBank, countKey: 'savings' },
+ ],
+ },
       {
         href: '/loans',
         label: 'Loans',
