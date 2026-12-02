@@ -408,13 +408,25 @@ export function AppShell({ children }: { children: ReactNode }) {
   const mustSetUpListing =
     Boolean(community?.listingSetupRequired) && !pathname.startsWith('/listing');
 
-  // Registration is not finished until the verification profile is in, and
-  // this one has nowhere to send the owner — the form *is* the destination,
-  // so it renders inline rather than offering a link. It takes precedence
-  // over the listing mandate, which only applies once verified anyway.
-  const mustCompleteProfile = Boolean(community?.verificationProfileRequired);
+ // Registration is not finished until the verification profile is in, and
+ // this one has nowhere to send the owner — the form *is* the destination,
+ // so it renders inline rather than offering a link. It takes precedence
+ // over the listing mandate, which only applies once verified anyway.
+ const mustCompleteProfile = Boolean(community?.verificationProfileRequired);
 
-  return (
+ // A subscription that is past due (or already held) is a debt to Rendi, not
+ // a notice: the community cannot use the portal until it is settled. Like
+ // the listing mandate this has no close affordance, and the one button goes
+ // to Billing — the only screen that can clear it. Suppressed on Billing
+ // itself, otherwise the payment page would be hidden behind the modal that
+ // sends people to it. A trial countdown or a grace-period warning stays a
+ // banner; only real debt blocks.
+ const mustPayBilling =
+ Boolean(billing && (billing.held || billing.status === 'PAST_DUE')) &&
+ !pathname.startsWith('/billing') &&
+ !halt;
+
+ return (
     <div className="min-h-dvh bg-[#F5F7FB]">
       {mustCompleteProfile && community && (
         <VerificationProfileModal
@@ -424,36 +436,71 @@ export function AppShell({ children }: { children: ReactNode }) {
           registrationNumber={community.registrationNumber ?? null}
         />
       )}
-      {mustSetUpListing && !mustCompleteProfile && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-navy-900/60 p-4 backdrop-blur-sm"
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="listing-mandate-title"
-        >
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50">
-              <Globe className="h-5 w-5 text-blue-600" />
-            </div>
-            <h2 id="listing-mandate-title" className="mt-4 text-lg font-bold text-navy-900">
-              Set up your listing page first
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              {community?.name} is now verified. Before you can use the rest of the portal, complete
-              your public listing — logo, tagline, category and joining terms — and submit it for
-              review. This is what members see when they find you in the Rendi app.
-            </p>
-            <button
-              type="button"
-              onClick={() => router.push('/listing')}
-              className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-xl bg-navy-900 text-sm font-semibold text-white transition hover:bg-navy-800"
-            >
-              Set up listing page
-            </button>
-          </div>
-        </div>
-      )}
-      <aside
+ {mustSetUpListing && !mustCompleteProfile && (
+ <div
+ className="fixed inset-0 z-[100] flex items-center justify-center bg-navy-900/60 p-4 backdrop-blur-sm"
+ role="alertdialog"
+ aria-modal="true"
+ aria-labelledby="listing-mandate-title"
+ >
+ <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+ <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50">
+ <Globe className="h-5 w-5 text-blue-600" />
+ </div>
+ <h2 id="listing-mandate-title" className="mt-4 text-lg font-bold text-navy-900">
+ Set up your listing page first
+ </h2>
+ <p className="mt-2 text-sm leading-relaxed text-slate-600">
+ {community?.name} is now verified. Before you can use the rest of the portal, complete
+ your public listing — logo, tagline, category and joining terms — and submit it for
+ review. This is what members see when they find you in the Rendi app.
+ </p>
+ <button
+ type="button"
+ onClick={() => router.push('/listing')}
+ className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-xl bg-navy-900 text-sm font-semibold text-white transition hover:bg-navy-800"
+ >
+ Set up listing page
+ </button>
+ </div>
+ </div>
+ )}
+ {mustPayBilling && !mustSetUpListing && !mustCompleteProfile && billing && (
+ <div
+ className="fixed inset-0 z-[100] flex items-center justify-center bg-navy-900/60 p-4 backdrop-blur-sm"
+ role="alertdialog"
+ aria-modal="true"
+ aria-labelledby="billing-mandate-title"
+ >
+ <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+ <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-50">
+ <CreditCard className="h-5 w-5 text-red-600" />
+ </div>
+ <h2 id="billing-mandate-title" className="mt-4 text-lg font-bold text-navy-900">
+ {billing.held ? 'Your community is paused' : 'Payment is overdue'}
+ </h2>
+ <p className="mt-2 text-sm leading-relaxed text-slate-600">
+ {community?.name} owes{' '}
+ <b className="text-navy-900">
+ {money(billing.amountDue ?? billing.planPrice, billing.currencyCode)}
+ </b>{' '}
+ for {billing.planName}
+ {billing.invoiceNumber ? ` (invoice ${billing.invoiceNumber})` : ''}.{' '}
+ {billing.held
+ ? 'Access to the portal is paused until this is settled. Nothing has been lost.'
+ : 'Settle it now to keep accounting, loans and your public listing running.'}
+ </p>
+ <button
+ type="button"
+ onClick={() => router.push('/billing')}
+ className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-xl bg-red-600 text-sm font-semibold text-white transition hover:bg-red-700"
+ >
+ Go to billing
+ </button>
+ </div>
+ </div>
+ )}
+ <aside
         className={cn(
           'fixed inset-y-0 left-0 z-30 hidden bg-navy-900 transition-[width] duration-200 md:block',
           collapsed ? 'w-[72px]' : 'w-64',
@@ -536,7 +583,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         {halt && <HaltBanner halt={halt} />}
-        {!halt && billing && <BillingBanner billing={billing} />}
+        {/* On Billing the page itself is the call to action; a second "Pay now"
+banner above it only sends people back to where they already are. */}
+{!halt && !mustPayBilling && billing && !pathname.startsWith('/billing') && (
+<BillingBanner billing={billing} />
+)}
         {!halt && adminAccess && <AdminAccessBanner suspension={adminAccess} />}
         {unverified && !billing?.held && <VerificationBanner />}
 
@@ -1066,11 +1117,13 @@ function BillingBanner({ billing }: { billing: NonNullable<EntitlementsSummary['
       <div className="border-b border-red-200 bg-red-50 px-4 py-3 sm:px-6">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">
           <CreditCard className="h-4 w-4 shrink-0 text-red-600" aria-hidden />
-          <b className="text-red-900">Paused — {amount} outstanding.</b>
-          <span className="text-red-800">
-            Settle {billing.invoiceNumber ?? 'the invoice'} and everything resumes immediately.
-            Nothing has been lost.
-          </span>
+<b className="text-red-900">Paused — {amount} outstanding.</b>
+<span className="text-red-800">
+{billing.invoiceNumber
+? `Pay ${billing.invoiceNumber} first`
+: 'Settle the outstanding invoice'}
+, then carry on with the rest on Billing. Nothing has been lost.
+</span>
           <Link
             href="/billing"
             className="focus-ring ml-auto rounded-lg bg-red-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-red-700"

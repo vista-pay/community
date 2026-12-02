@@ -2,8 +2,9 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CreditCard, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui';
+import { isSubscriptionHalt } from '@/lib/halt-error';
 
 /**
  * What an officer sees when a portal page fails to render.
@@ -25,12 +26,39 @@ export default function PortalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const subscriptionHalt = isSubscriptionHalt(error);
+
   useEffect(() => {
-    // The digest is the only handle on the server-side stack, which Next
-    // deliberately withholds from the browser. Without logging it, a
-    // production failure leaves nothing to search the server logs for.
+    // The stop is an expected billing state, so it is not a production
+    // failure worth an error log. Unexpected failures keep the digest log:
+    // it is the only handle on the server-side stack Next withholds.
+    if (subscriptionHalt) return;
     console.error('Portal page failed to render', error.digest ?? '', error);
-  }, [error]);
+  }, [error, subscriptionHalt]);
+
+  // An unpaid subscription is the one "error" with a destination: Billing.
+  // The API already spells out that nothing was lost; this screen repeats the
+  // point and gets the officer to the invoice instead of a dead end.
+  if (subscriptionHalt) {
+    return (
+      <div className="mx-auto flex max-w-lg flex-col items-center px-4 py-16 text-center">
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+          <CreditCard className="h-6 w-6" aria-hidden />
+        </span>
+        <h1 className="mt-4 text-lg font-bold text-navy-900">Billing &amp; plan needs attention</h1>
+        <p className="mt-2 text-[13.5px] leading-relaxed text-slate-500">
+          This community&rsquo;s Rendi subscription is unpaid, so activity is paused. Nothing has
+          been lost — members, contributions, savings and records are all intact. Open Billing
+          &amp; plan to settle the invoice and everything resumes immediately.
+        </p>
+        <div className="mt-6">
+          <Link href="/billing">
+            <Button icon={<CreditCard className="h-4 w-4" />}>Open Billing &amp; plan</Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center px-4 py-16 text-center">

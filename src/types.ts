@@ -1845,18 +1845,22 @@ export interface Subscription {
   billedTo: { source: 'COMMUNITY_WALLET'; description: string };
   /** A plan change scheduled for the next renewal, if any. */
   pendingPlan: (SubscriptionPlan & { effectiveAt: IsoDate | null }) | null;
-  invoices?: Array<{
-    id: string;
-    invoiceNumber: string;
-    status: string;
-    total: Money;
-    currencyCode: string;
-    issuedAt: IsoDate;
-    dueAt: IsoDate;
-    paidAt: IsoDate | null;
-    /** The tier this invoice buys — set only on an upgrade, null on a renewal. */
-    planName?: string | null;
-  }>;
+invoices?: Array<{
+id: string;
+invoiceNumber: string;
+status: string;
+total: Money;
+currencyCode: string;
+/** The period this charge covers — the honest ordering key for old bills. */
+periodStart: IsoDate;
+periodEnd: IsoDate;
+issuedAt: IsoDate;
+createdAt: IsoDate;
+dueAt: IsoDate;
+paidAt: IsoDate | null;
+/** The tier this invoice buys — set only on an upgrade, null on a renewal. */
+planName?: string | null;
+}>;
 }
 
 // ───────────────────────────── Services ─────────────────────────────

@@ -1,6 +1,8 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
+import type { Route } from 'next';
 import { apiServer, apiServerSafe, isKycRequired } from '@/lib/server-api';
+import { isSubscriptionHalt } from '@/lib/halt-error';
 import { getActiveCommunityId } from '@/lib/session';
 import { isOfficerRole } from '@/lib/roles';
 import type { CommunitySummary, PortalSession, PortalUser } from '@/types';
@@ -74,13 +76,22 @@ export async function loadSession(): Promise<PortalSession | null> {
   };
 }
 
-/** Community-scoped server read. Throws if the officer has no workspace. */
+/** Community-scoped server read. Redirects on expected stops, throws on bugs. */
 export async function communityGet<T>(
   suffix: string,
   params?: Record<string, string | number | boolean | undefined>,
 ) {
   const communityId = await requireCommunityId();
-  return apiServer<T>(`/communities/${communityId}${suffix}`, { params });
+  try {
+    return await apiServer<T>(`/communities/${communityId}${suffix}`, { params });
+  } catch (error) {
+    // An unpaid subscription is a normal billing state, not a broken page.
+    // Send the officer to the one screen that can clear it instead of
+    // letting the error reach the boundary as a runtime failure. Billing
+    // itself uses `communityGetSafe`, so this redirect cannot trap them.
+    if (isSubscriptionHalt(error)) redirect('/billing' as Route);
+    throw error;
+  }
 }
 
 export async function communityGetSafe<T>(

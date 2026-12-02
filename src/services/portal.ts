@@ -848,6 +848,14 @@ export const portalApi = {
 
   plans: () => get<SubscriptionPlan[]>('/community-subscriptions/plans'),
 
+  /**
+   * The current subscription for this community, including an expired row
+   * whose invoice is still holding it. Billing uses this instead of relying
+   * on the dashboard, which can be refused while the community is held.
+   */
+  currentSubscription: (communityId: string) =>
+    get<Subscription | null>('/community-subscriptions/current', { communityId }),
+
   subscription: (subscriptionId: string) =>
     get<Subscription>(`/community-subscriptions/${subscriptionId}`),
 
@@ -898,14 +906,30 @@ export const portalApi = {
    * checkout URL; the invoice closes — and any tier it buys is applied —
    * when the provider confirms the payment.
    */
-  paySubscriptionOnline: (subscriptionId: string, invoiceId?: string) =>
-    post<{
-      checkoutUrl: string;
-      reference: string;
-      amount: string;
-      currencyCode: string;
-      invoiceNumber: string;
-    }>(`/community-subscriptions/${subscriptionId}/pay-online`, invoiceId ? { invoiceId } : {}),
+paySubscriptionOnline: (subscriptionId: string, invoiceId?: string) =>
+post<{
+checkoutUrl: string;
+/** Paystack public key, for the inline checkout on the Billing page. */
+publicKey?: string;
+reference: string;
+/** Payer email — inline.js requires it, even for an initialized transaction. */
+email?: string;
+amount: string;
+currencyCode: string;
+invoiceNumber: string;
+}>(`/community-subscriptions/${subscriptionId}/pay-online`, invoiceId ? { invoiceId } : {}),
+
+/**
+ * Ask the API to verify a completed inline Paystack payment and settle the
+ * invoice. The browser sends only the reference — never an amount or a
+ * status it could lie about.
+ */
+confirmSubscriptionPayment: (subscriptionId: string, reference: string) =>
+post<{ paid: boolean; reference: string }>(
+`/community-subscriptions/${subscriptionId}/confirm-online-payment`,
+{ reference },
+),
+
 
   cancelSubscription: (subscriptionId: string, reason: string, immediate = false) =>
     post<Subscription>(`/community-subscriptions/${subscriptionId}/cancel`, {

@@ -17,6 +17,7 @@ import {
 } from '@/components/ui';
 import { useMutation } from '@/hooks/use-query';
 import { MoneyOutOtpDialog, useMoneyOutOtp } from '@/components/money-out-otp';
+import { PaystackInlineCheckout } from '@/components/billing/paystack-inline-checkout';
 import { useCommunityId } from '@/components/providers/session-provider';
 import { useToast } from '@/components/providers/toast-provider';
 import { portalApi } from '@/services/portal';
@@ -155,13 +156,26 @@ export function BillingClient({
    * oldest open invoice is the one that matters — it is the period currently
    * holding the tier open.
    */
-  const openInvoice = useMemo(
-    () =>
-      (subscription?.invoices ?? [])
-        .filter((invoice) => invoice.status === 'OPEN')
-        .sort((a, b) => new Date(a.issuedAt).getTime() - new Date(b.issuedAt).getTime())[0] ?? null,
-    [subscription],
-  );
+const openInvoices = useMemo(
+() =>
+(subscription?.invoices ?? [])
+.filter((invoice) => invoice.status === 'OPEN')
+// Oldest unpaid period first — the same order the API uses when it settles
+// an invoice. `issuedAt` is a display alias and can be absent on rows
+// written by older versions, which left the sort comparing NaN and let the
+// newest ₦50k bill leapfrog a much older unpaid one.
+.sort(
+(a, b) =>
+new Date(a.periodStart ?? a.createdAt ?? 0).getTime() -
+new Date(b.periodStart ?? b.createdAt ?? 0).getTime(),
+),
+[subscription],
+);
+const openInvoice = openInvoices[0] ?? null;
+const totalOutstanding = openInvoices.reduce(
+(sum, invoice) => sum + Number(invoice.total),
+0,
+);
 
   const payKey = useMemo(
     () => (openInvoice ? `community-sub-pay-${openInvoice.id}` : null),
@@ -184,26 +198,52 @@ export function BillingClient({
     successMessage: 'Invoice paid — your plan is active for the new period',
   });
 
-  /**
-   * Pay by card or transfer, for a wallet that cannot cover it.
-   *
-   * The money funds the community wallet through the ordinary deposit path
-   * and the invoice closes when Paystack confirms it — so the officer leaves
-   * this page and comes back to a settled plan, rather than the plan flipping
-   * on before anyone has paid.
-   */
-  const payOnline = useMutation(
-    () => portalApi.paySubscriptionOnline(subscription!.id, openInvoice!.id),
-    {
-      onSuccess: (result) => {
-        // A full navigation, not a new tab: pop-up blockers eat the tab, and
-        // the officer would be left staring at an unchanged page wondering
-        // whether they had paid.
-        window.location.href = result.checkoutUrl;
-      },
-      onError: (message) => toast('Could not start the payment', 'error', message),
-    },
-  );
+/**
+ * Pay by card, without leaving the Billing page.
+ *
+ * Paystack's inline checkout opens over this screen; the money still funds
+ * the community wallet through the ordinary deposit path, and the invoice
+ * closes when our API verifies the payment — so the tier never moves before
+ * the money is actually in. The officer approves right here.
+ */
+type OnlinePayment = Awaited<ReturnType<typeof portalApi.paySubscriptionOnline>>;
+const [onlinePayment, setOnlinePayment] = useState<OnlinePayment | null>(null);
+
+const payOnline = useMutation(
+() => portalApi.paySubscriptionOnline(subscription!.id, openInvoice!.id),
+{
+onSuccess: (result) => {
+if (!result.publicKey) {
+// Older deployments without inline support: keep the hosted page as a
+// fallback rather than leaving the officer stuck.
+window.location.href = result.checkoutUrl;
+return;
+}
+setOnlinePayment(result);
+},
+onError: (message) => toast('Could not start the payment', 'error', message),
+},
+);
+
+const confirmPayment = useMutation(
+(reference: string) =>
+portalApi.confirmSubscriptionPayment(subscription!.id, reference),
+{
+onSuccess: (result) => {
+setOnlinePayment(null);
+toast(
+result.paid ? 'Payment approved' : 'Payment received',
+'success',
+result.paid
+? 'Your invoice is settled and the plan is active.'
+: 'Your payment is being confirmed and the invoice will settle shortly.',
+);
+window.location.reload();
+},
+onError: (message) => toast('Could not confirm the payment', 'error', message),
+},
+);
+
 
   const enquire = useMutation(
     () => portalApi.enterpriseEnquiry(communityId, {
@@ -398,10 +438,17 @@ const periodPct = (() => {
         >
           <div className="flex flex-wrap items-start justify-between gap-4 px-5 py-5">
             <div className="min-w-0">
-              <p className="text-[15px] font-semibold text-navy-900">
-                {money(openInvoice.total, openInvoice.currencyCode, { decimals: false })} due for{' '}
-                {openInvoice.planName ?? subscription.plan.name}
-              </p>
+<p className="text-[15px] font-semibold text-navy-900">
+{money(openInvoice.total, openInvoice.currencyCode, { decimals: false })} due for{' '}
+{openInvoice.planName ?? subscription.plan.name}
+</p>
+{openInvoices.length > 1 && (
+<p className="mt-1 text-[13px] font-medium text-amber-700">
+{openInvoices.length} unpaid invoices —{' '}
+{money(String(totalOutstanding), openInvoice.currencyCode, { decimals: false })} in
+total. This payment clears {openInvoice.invoiceNumber} first; the rest follow.
+</p>
+)}
               <p className="mt-1 max-w-prose text-[13px] leading-relaxed text-slate-600">
                 {graceDaysLeft !== null ? (
                   <>
@@ -746,11 +793,13 @@ const periodPct = (() => {
             </div>
           </Card>
         </>
-      ) : (
-        <Callout tone="warning" className="mb-6" title="No active subscription">
-          Every community is on a plan — choose one below to restore yours.
-        </Callout>
-      )}
+  ) : (
+    <Callout tone="warning" className="mb-6" title="Billing details could not be loaded">
+      Your current subscription and any outstanding invoice are unavailable right now. Do not
+      buy a new plan to clear a debt — refresh this page once the billing service is back.
+    </Callout>
+  )}
+
 
       {/* ── The other tiers ───────────────────────────────────────── */}
       <h2 className="mb-3 text-[15px] font-semibold text-navy-900">
@@ -898,8 +947,23 @@ const periodPct = (() => {
         </Card>
       )}
 
-      {/* The owner's approval code, prompted when the wallet is the source. */}
-      <MoneyOutOtpDialog gate={pay} />
+{/* The owner's approval code, prompted when the wallet is the source. */}
+<MoneyOutOtpDialog gate={pay} />
+
+{/* Card payment is approved here, on the Billing page. */}
+{onlinePayment && (
+<PaystackInlineCheckout
+publicKey={onlinePayment.publicKey!}
+reference={onlinePayment.reference}
+email={onlinePayment.email}
+amount={onlinePayment.amount}
+currencyCode={onlinePayment.currencyCode}
+onClose={() => setOnlinePayment(null)}
+onSuccess={(reference) => void confirmPayment.run(reference)}
+verifying={confirmPayment.pending}
+/>
+)}
+
 
       <ConfirmDialog
         open={Boolean(choosing)}
