@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Download } from 'lucide-react';
 import {
   Button,
   Card,
@@ -16,11 +15,11 @@ import { Bars, C, Donut, Legendary } from '@/components/charts/Charts';
 import { useQuery } from '@/hooks/use-query';
 import { useCommunityId } from '@/components/providers/session-provider';
 import { portalApi } from '@/services/portal';
-import { downloadCsv } from '@/lib/csv';
 import { money } from '@/lib/format';
 import { moneyToNumber } from '@/lib/money';
 import { ACCOUNT_TYPE_LABELS } from '@/data/catalog';
 import type { DashboardData, SavingsOverview, Statements } from '@/types';
+import { ExportMenu } from '@/components/export-menu';
 
 export function ReportsClient({
   statements: initial,
@@ -55,31 +54,26 @@ export function ReportsClient({
     .filter((r) => r.type === 'EXPENSE' && Number(r.balance) !== 0)
     .map((r) => ({ name: r.name, amount: moneyToNumber(r.balance) }));
 
+  const exportRows = s.rows.map((r) => ({
+    Code: r.code,
+    Account: r.name,
+    Type: ACCOUNT_TYPE_LABELS[r.type],
+    Debit: r.debit,
+    Credit: r.credit,
+    Balance: r.balance,
+  }));
+
   return (
     <>
       <PageHeader
         title="Reports"
         subtitle="Built from the books, not from a separate copy of the numbers"
         actions={
-          <Button
-            variant="secondary"
-            icon={<Download className="h-4 w-4" />}
-            onClick={() =>
-              downloadCsv(
-                'trial-balance.csv',
-                s.rows.map((r) => ({
-                  Code: r.code,
-                  Account: r.name,
-                  Type: ACCOUNT_TYPE_LABELS[r.type],
-                  Debit: r.debit,
-                  Credit: r.credit,
-                  Balance: r.balance,
-                })),
-              )
-            }
-          >
-            Export trial balance
-          </Button>
+          <ExportMenu
+            title="Trial balance"
+            filename={`trial-balance${from || to ? `-${from || 'start'}-to-${to || 'today'}` : ''}`}
+            rows={exportRows}
+          />
         }
       />
 
