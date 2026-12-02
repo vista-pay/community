@@ -37,6 +37,7 @@ import {
   isCoaChoiceComplete,
 } from '@/components/accounting/account-selector';
 import type { CoaChoice } from '@/types';
+import { ExportMenu } from '@/components/export-menu';
 
 export function ContributionsClient({ initial }: { initial: CommunityGroupRow[] }) {
   const { community } = useSession();
@@ -93,15 +94,28 @@ export function ContributionsClient({ initial }: { initial: CommunityGroupRow[] 
   const perRound = sumMoney(
     running.map((g) => String(Number(g.contributionAmount) * g.memberCount)),
   );
+  const exportRows = visibleGroups.map((group) => ({
+    Group: group.name,
+    Status: humanise(group.status),
+    Frequency: humanise(group.frequency),
+    'Contribution amount': group.contributionAmount,
+    Currency: group.currencyCode,
+    Members: group.memberCount,
+    'Member limit': group.memberLimit,
+    'Start date': date(group.startDate),
+    Cycle: group.activeCycle?.cycleNumber ?? null,
+    'Rounds in cycle': group.activeCycle?.totalPeriods ?? null,
+  }));
 
   return (
     <>
       <PageHeader
         title="Contributions & Ajo"
         subtitle="Rotating savings groups this community runs"
-        actions={
+        actions={<>
+          <ExportMenu title="Contribution and Ajo groups" filename="contribution-groups" rows={exportRows} />
           <Link href={'/contributions/new' as Route}><Button icon={<Plus className="h-4 w-4" />}>New Ajo group</Button></Link>
-        }
+        </>}
       />
 
       <div className="grid gap-4 sm:grid-cols-3">

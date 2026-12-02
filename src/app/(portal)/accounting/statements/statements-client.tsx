@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Download, FileSpreadsheet } from 'lucide-react';
+import { FileSpreadsheet } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -22,21 +22,7 @@ import { useQuery } from '@/hooks/use-query';
 import { portalApi } from '@/services/portal';
 import { money } from '@/lib/format';
 import type { Statements } from '@/types';
-
-/** RFC 4180: quote everything and double embedded quotes. */
-const csvCell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-
-function downloadCsv(filename: string, rows: string[][]) {
-  // Prefixed with a BOM so Excel opens ₦ and member names correctly instead
-  // of mojibake — the most common complaint about exported statements.
-  const body = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
-  const url = URL.createObjectURL(new Blob([body], { type: 'text/csv;charset=utf-8;' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
+import { ExportMenu } from '@/components/export-menu';
 
 export function StatementsClient() {
   const communityId = useCommunityId();
@@ -82,17 +68,19 @@ export function StatementsClient() {
     [rows],
   );
 
-  const exportCsv = () => {
-    const period = from || to ? `${from || 'start'}_to_${to || 'today'}` : 'all-time';
-    downloadCsv(`statement_${period}.csv`, [
-      ['Code', 'Account', 'Class', 'Group', 'Debit', 'Credit', 'Balance'],
-      ...rows.map((r) => [r.code, r.name, r.type, r.group ?? '', r.debit, r.credit, r.balance]),
-      [],
-      // The totals are part of the statement, not decoration — an export
-      // without them is not the thing that was on screen.
-      ['', '', '', 'Totals', totals.debit.toFixed(2), totals.credit.toFixed(2), ''],
-    ]);
-  };
+  const period = from || to ? `${from || 'start'}_to_${to || 'today'}` : 'all-time';
+  const exportRows = [
+    ...rows.map((r) => ({
+      Code: r.code,
+      Account: r.name,
+      Class: r.type,
+      Group: r.group ?? '',
+      Debit: r.debit,
+      Credit: r.credit,
+      Balance: r.balance,
+    })),
+    { Code: '', Account: '', Class: '', Group: 'Totals', Debit: totals.debit.toFixed(2), Credit: totals.credit.toFixed(2), Balance: '' },
+  ];
 
   const balanced = Math.abs(totals.debit - totals.credit) < 0.005;
 
@@ -107,14 +95,7 @@ export function StatementsClient() {
           </Link>
         }
         actions={
-          <Button
-            variant="secondary"
-            onClick={exportCsv}
-            disabled={!rows.length}
-            icon={<Download className="h-4 w-4" />}
-          >
-            Export CSV
-          </Button>
+          <ExportMenu title="Community account statement" filename={`statement_${period}`} rows={rows.length ? exportRows : []} />
         }
       />
 

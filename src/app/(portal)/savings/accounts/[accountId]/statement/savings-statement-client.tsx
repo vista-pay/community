@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { Route } from 'next';
-import { Download, PiggyBank } from 'lucide-react';
+import { PiggyBank } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -16,7 +16,7 @@ import {
   Select,
   Stat,
 } from '@/components/ui';
-import { downloadCsv } from '@/lib/csv';
+import { ExportMenu } from '@/components/export-menu';
 import { date, humanise, money } from '@/lib/format';
 import { savingsProductName } from '@/lib/savings';
 import type { SavingsStatement } from '@/types';
@@ -55,21 +55,16 @@ export function SavingsStatementClient({ statement }: { statement: SavingsStatem
     setSearch('');
   };
 
-  const exportRows = () => {
-    const period = from || to ? `${from || 'start'}-to-${to || 'today'}` : 'all-time';
-    downloadCsv(
-      `savings-statement-${statement.accountNumber}-${period}.csv`,
-      rows.map((transaction) => ({
-        Date: date(transaction.at, 'datetime'),
-        Type: humanise(transaction.type),
-        Reference: transaction.reference,
-        Note: transaction.note,
-        Amount: transaction.amount,
-        Direction: transaction.type === 'WITHDRAWAL' ? 'Debit' : 'Credit',
-        'Balance after': transaction.balanceAfter,
-      })),
-    );
-  };
+  const period = from || to ? `${from || 'start'}-to-${to || 'today'}` : 'all-time';
+  const exportRows = rows.map((transaction) => ({
+    Date: date(transaction.at, 'datetime'),
+    Type: humanise(transaction.type),
+    Reference: transaction.reference,
+    Note: transaction.note,
+    Amount: transaction.amount,
+    Direction: transaction.type === 'WITHDRAWAL' ? 'Debit' : 'Credit',
+    'Balance after': transaction.balanceAfter,
+  }));
 
   const hasFilters = Boolean(from || to || search || type !== 'ALL');
 
@@ -84,14 +79,11 @@ export function SavingsStatementClient({ statement }: { statement: SavingsStatem
           </Link>
         }
         actions={
-          <Button
-            variant="secondary"
-            icon={<Download className="h-4 w-4" />}
-            disabled={rows.length === 0}
-            onClick={exportRows}
-          >
-            Export CSV
-          </Button>
+          <ExportMenu
+            title={`${statement.memberName}'s savings statement`}
+            filename={`savings-statement-${statement.accountNumber}-${period}`}
+            rows={exportRows}
+          />
         }
       />
 

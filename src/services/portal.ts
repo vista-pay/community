@@ -18,6 +18,10 @@ import type {
  AccountingPeriod,
  Investment,
  InvestmentsOverview,
+ CapitalContribution,
+ CapitalPlan,
+ CapitalPlanStatus,
+ CapitalPlansOverview,
  SharesOverview,
   BranchAccess,
   BranchDetail,
@@ -679,6 +683,24 @@ export const portalApi = {
  investmentId: string,
  body: { principal: string; returns: string; returnedAt?: string; note?: string },
  ) => post<Investment>(path(communityId, `/portal/assets/investments/${investmentId}/returns`), body),
+
+ capitalPlans: (communityId: string) =>
+ get<CapitalPlansOverview>(path(communityId, '/portal/capital-plans')),
+
+ createCapitalPlan: (communityId: string, body: Record<string, unknown>) =>
+ post<CapitalPlan>(path(communityId, '/portal/capital-plans'), body),
+
+ setCapitalPlanStatus: (communityId: string, planId: string, status: CapitalPlanStatus) =>
+ patch<CapitalPlan>(path(communityId, `/portal/capital-plans/${planId}/status`), { status }),
+
+ importCapitalOpeningBalances: (communityId: string, rows: Array<Record<string, unknown>>) =>
+ post<{ imported: number; failed: number }>(path(communityId, '/portal/capital-opening-balances/import'), { rows }),
+
+ decideCapitalOpeningBalance: (communityId: string, contributionId: string, approve: boolean) =>
+ post<CapitalContribution>(path(communityId, `/portal/capital-opening-balances/${contributionId}/decision`), { approve }),
+
+ allocateCapitalShares: (communityId: string, subscriptionId: string, shares: number, note?: string) =>
+ post<unknown>(path(communityId, `/portal/capital-subscriptions/${subscriptionId}/share-allocations`), { shares, note }),
 
  // ───────────────────────────── Lending ─────────────────────────────
 

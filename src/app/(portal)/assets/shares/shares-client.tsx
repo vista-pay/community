@@ -25,6 +25,7 @@ import { useMutation, useQuery } from '@/hooks/use-query';
 import { portalApi } from '@/services/portal';
 import { date, money } from '@/lib/format';
 import type { MemberRow, SharesOverview } from '@/types';
+import { ExportMenu } from '@/components/export-menu';
 
 type MovementType = 'PURCHASE' | 'REDEMPTION';
 
@@ -85,6 +86,19 @@ export function SharesClient({
  );
 
  const valid = Boolean(memberId) && Number(shares) > 0 && Number(price) > 0;
+ const exportRows = overview.movements.map((movement) => ({
+ Reference: movement.reference,
+ Member: movement.member
+ ? `${movement.member.user.profile?.firstName ?? ''} ${movement.member.user.profile?.lastName ?? ''}`.trim() || movement.member.user.email
+ : movement.memberId,
+ Type: movement.type,
+ Shares: movement.shares,
+ 'Price per share': movement.pricePerShare,
+ Amount: movement.amount,
+ Currency: movement.currencyCode,
+ Note: movement.note,
+ Recorded: date(movement.createdAt),
+ }));
 
  return (
  <>
@@ -92,11 +106,12 @@ export function SharesClient({
  title="Shares"
  subtitle="Members' equity in the cooperative — recorded separately from savings"
  breadcrumb={<span>Assets</span>}
- actions={
+ actions={<>
+ <ExportMenu title="Share movement history" filename="share-movement-history" rows={exportRows} />
  <Button onClick={() => setOpen(true)} icon={<Plus className="h-4 w-4" />}>
  Record movement
  </Button>
- }
+ </>}
  />
 
  <Callout tone="info" title="Shares are not savings" className="mb-6">

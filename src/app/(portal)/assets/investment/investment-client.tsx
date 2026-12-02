@@ -22,6 +22,7 @@ import { useMutation, useQuery } from '@/hooks/use-query';
 import { portalApi } from '@/services/portal';
 import { date, money } from '@/lib/format';
 import type { Investment, InvestmentsOverview } from '@/types';
+import { ExportMenu } from '@/components/export-menu';
 
 /**
  * Community investments — the cooperative's own money placed in a deposit or
@@ -110,6 +111,18 @@ export function InvestmentClient({ initial }: { initial: InvestmentsOverview }) 
  const returnValid =
  Boolean(returnTarget) && Number(returnedPrincipal) >= 0 && Number(returns) >= 0 &&
  (Number(returnedPrincipal) > 0 || Number(returns) > 0);
+ const exportRows = overview.investments.map((investment) => ({
+ Name: investment.name,
+ Institution: investment.institution,
+ Instrument: investment.instrumentType,
+ Principal: investment.principal,
+ Returns: investment.returns,
+ 'Returned principal': investment.returnedPrincipal,
+ Currency: investment.currencyCode,
+ Status: investment.status,
+ 'Placed on': date(investment.placedAt),
+ 'Matures on': investment.maturityAt ? date(investment.maturityAt) : null,
+ }));
 
  return (
  <>
@@ -117,11 +130,12 @@ export function InvestmentClient({ initial }: { initial: InvestmentsOverview }) 
  title="Investment"
  subtitle="Where the community's own money is placed, and what it has earned"
  breadcrumb={<span>Assets</span>}
- actions={
+ actions={<>
+ <ExportMenu title="Investment history" filename="investment-history" rows={exportRows} />
  <Button onClick={() => setPlaceOpen(true)} icon={<Plus className="h-4 w-4" />}>
  New investment
  </Button>
- }
+ </>}
  />
 
  <Callout tone="info" title="Not member savings" className="mb-6">

@@ -19,6 +19,7 @@ import { portalApi } from '@/services/portal';
 import { date, money } from '@/lib/format';
 import { sumMoney } from '@/lib/money';
 import type { LoanRepaymentRow } from '@/types';
+import { ExportMenu } from '@/components/export-menu';
 
 /** Stable empty result: `?? []` inline re-runs the memos on every poll. */
 const NONE: never[] = [];
@@ -52,6 +53,15 @@ export function LoanRepaymentsClient({ initial }: { initial: LoanRepaymentRow[] 
   }, [all, search]);
 
   const total = useMemo(() => sumMoney(rows.map((r) => r.amount)), [rows]);
+  const exportRows = rows.map((r) => ({
+    Paid: date(r.paidAt),
+    'Loan reference': r.loanReference,
+    Borrower: r.borrower,
+    Amount: r.amount,
+    Currency: r.currencyCode,
+    'Still owed': r.outstanding,
+    Status: r.loanStatus,
+  }));
 
   return (
     <>
@@ -63,6 +73,7 @@ export function LoanRepaymentsClient({ initial }: { initial: LoanRepaymentRow[] 
             Loans
           </Link>
         }
+        actions={<ExportMenu title="Loan repayment history" filename="loan-repayment-history" rows={exportRows} />}
       />
 
       <div className="grid gap-4 sm:grid-cols-3">

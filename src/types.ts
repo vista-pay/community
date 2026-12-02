@@ -2877,3 +2877,86 @@ export interface InvestmentsOverview {
  returns: Money;
  };
 }
+
+export type CapitalPlanType = 'SHARE' | 'INVESTMENT';
+export type CapitalPlanStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'CLOSED';
+
+export interface CapitalPlan {
+ id: string;
+ communityId: string;
+ name: string;
+ type: CapitalPlanType;
+ description: string | null;
+ purpose: string | null;
+ status: CapitalPlanStatus;
+ currencyCode: string;
+ minimumSubscription: Money;
+ maximumPerSubscription: Money;
+ maximumCumulativeHolding: Money | null;
+ maximumPerCycle: Money | null;
+ minimumContribution: Money;
+ maximumContribution: Money | null;
+ targetAmount: Money | null;
+ startsAt: IsoDate;
+ closesAt: IsoDate | null;
+ allowMultipleSubscriptions: boolean;
+ allowRecurringContributions: boolean;
+ allowContributionsAfterTarget: boolean;
+ eligibilityMode: 'ALL_MEMBERS' | 'SELECTED_MEMBERS';
+ returnsDescription: string | null;
+ pricePerShare: Money | null;
+ minimumShares: number | null;
+ maximumSharesPerMember: number | null;
+ totalSharesAvailable: number | null;
+ allowPartialSharePayments: boolean;
+ allocationRequiresApproval: boolean;
+ _count?: { subscriptions: number };
+}
+
+export interface CapitalSubscription {
+ id: string;
+ planId: string;
+ memberId: string;
+ cycleNumber: number;
+ status: 'ACTIVE' | 'TARGET_REACHED' | 'MAXIMUM_REACHED' | 'COMPLETED' | 'CANCELLED';
+ targetAmount: Money | null;
+ maximumAmount: Money;
+ totalContributed: Money;
+ allocatedAmount: Money;
+ sharesAllocated: number;
+ subscribedAt: IsoDate;
+ plan: CapitalPlan | { name: string; type: CapitalPlanType; pricePerShare: Money | null };
+ member?: { memberCode: string | null; user: { email: string; profile: { firstName?: string | null; lastName?: string | null } | null } };
+ progress: { percentage: number; outstandingToTarget: Money; remainingToMaximum: Money };
+}
+
+export interface CapitalContribution {
+ id: string;
+ subscriptionId: string;
+ kind: 'CONTRIBUTION' | 'OPENING_BALANCE' | 'ADJUSTMENT' | 'REVERSAL';
+ status: 'PENDING_APPROVAL' | 'POSTED' | 'REVERSED' | 'REJECTED';
+ amount: Money;
+ balanceAfter: Money | null;
+ reference: string;
+ sourceReference: string | null;
+ shareUnits?: number | null;
+ originalDate: IsoDate | null;
+ note: string | null;
+ createdAt: IsoDate;
+}
+
+export interface CapitalPlansOverview {
+ plans: CapitalPlan[];
+ subscriptions: CapitalSubscription[];
+ contributions: CapitalContribution[];
+ allocations: Array<{ id: string; subscriptionId: string; shares: number; amount: Money; reference: string }>;
+ totals: {
+  activePlans: number;
+  membersSubscribed: number;
+  completedSubscriptions: number;
+  shareCapital: Money;
+  investmentBalance: Money;
+  openingBalances: Money;
+  pendingOpeningBalances: number;
+ };
+}

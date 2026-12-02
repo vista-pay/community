@@ -2,11 +2,10 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Download, Search, UserPlus, UserRoundCheck, Users } from 'lucide-react';
+import { Search, UserPlus, UserRoundCheck, Users } from 'lucide-react';
 import {
   Avatar,
   Badge,
-  Button,
   Card,
   DataTable,
   EmptyState,
@@ -21,7 +20,7 @@ import { useDebounced } from '@/hooks/use-debounced';
 import { useCommunityId } from '@/components/providers/session-provider';
 import { portalApi } from '@/services/portal';
 import { date, money } from '@/lib/format';
-import { downloadCsv } from '@/lib/csv';
+import { ExportMenu } from '@/components/export-menu';
 import type { DashboardData, MemberRow } from '@/types';
 import { isPlainMember } from '@/lib/roles';
 
@@ -141,6 +140,18 @@ export function MembersClient({
       cell: (m) => <span className="text-slate-500">{date(m.joinedAt)}</span>,
     },
   ];
+  const exportRows = rows.map((m) => ({
+    'Member code': m.memberCode ?? m.memberNumber,
+    Name: m.name,
+    Phone: m.phone,
+    Email: m.email,
+    Role: m.title ?? m.role,
+    Status: m.status,
+    Savings: m.savings,
+    Contributions: m.contributions,
+    'Loan balance': m.loanBalance,
+    Joined: date(m.joinedAt),
+  }));
 
   return (
     <>
@@ -149,29 +160,7 @@ export function MembersClient({
         subtitle={`${members.length} on the register · add people, review requests and manage historical records here`}
         actions={
           <>
-            <Button
-              variant="secondary"
-              icon={<Download className="h-4 w-4" />}
-              onClick={() =>
-                downloadCsv(
-                  'members.csv',
-                  rows.map((m) => ({
-                    'Member code': m.memberCode ?? m.memberNumber,
-                    Name: m.name,
-                    Phone: m.phone,
-                    Email: m.email,
-                    Role: m.title ?? m.role,
-                    Status: m.status,
-                    Savings: m.savings,
-                    Contributions: m.contributions,
-                    'Loan balance': m.loanBalance,
-                    Joined: m.joinedAt,
-                  })),
-                )
-              }
-            >
-              Export
-            </Button>
+            <ExportMenu title="Community members" filename="members" rows={exportRows} />
             <LinkButton
               href="/members/requests"
               variant="secondary"

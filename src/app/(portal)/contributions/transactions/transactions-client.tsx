@@ -9,7 +9,6 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  Download,
   ReceiptText,
 } from 'lucide-react';
 import {
@@ -31,7 +30,7 @@ import { useCommunityId } from '@/components/providers/session-provider';
 import { portalApi } from '@/services/portal';
 import { date, humanise, money, num } from '@/lib/format';
 import { sumMoney } from '@/lib/money';
-import { downloadCsv } from '@/lib/csv';
+import { ExportMenu } from '@/components/export-menu';
 import type { ContributionTransaction, ContributionTransactionPage } from '@/types';
 
 const PAGE_SIZE = 50;
@@ -108,6 +107,17 @@ export function ContributionTransactionsClient({
   // rather than a figure that silently belongs to the whole table.
   const paidIn = sumMoney(rows.filter((r) => r.credit).map((r) => r.amount));
   const paidOut = sumMoney(rows.filter((r) => !r.credit).map((r) => r.amount));
+  const exportRows = rows.map((t) => ({
+    Date: date(t.createdAt, 'datetime'),
+    Group: t.group?.name ?? null,
+    Movement: typeLabel(t),
+    Direction: t.credit ? 'In' : 'Out',
+    Amount: money(t.amount, t.currencyCode),
+    Member: t.member,
+    Status: humanise(t.status),
+    Reference: t.reference,
+    'Chart of account': t.coaAccount ? `${t.coaAccount.code} · ${t.coaAccount.name}` : 'Unassigned',
+  }));
 
   const resetTo =
     <T,>(setter: (value: T) => void) =>
@@ -253,32 +263,12 @@ export function ContributionTransactionsClient({
           title="Pool movements"
           subtitle="Each group banks into its own pool, so none of this passes through the merchant account"
           action={
-            <Button
+            <ExportMenu
               size="sm"
-              variant="secondary"
-              icon={<Download className="h-3.5 w-3.5" />}
-              disabled={rows.length === 0}
-              onClick={() =>
-                downloadCsv(
-                  `contribution-transactions-page-${page}.csv`,
-                  rows.map((t) => ({
-                    Date: date(t.createdAt, 'datetime'),
-                    Group: t.group?.name ?? null,
-                    Movement: typeLabel(t),
-                    Direction: t.credit ? 'In' : 'Out',
-                    Amount: money(t.amount, t.currencyCode),
-                    Member: t.member,
-                    Status: humanise(t.status),
-                    Reference: t.reference,
-                    'Chart of account': t.coaAccount
-                      ? `${t.coaAccount.code} · ${t.coaAccount.name}`
-                      : 'Unassigned',
-                  })),
-                )
-              }
-            >
-              Export this page
-            </Button>
+              title="Contribution transaction history"
+              filename={`contribution-transactions-page-${page}`}
+              rows={exportRows}
+            />
           }
         />
 

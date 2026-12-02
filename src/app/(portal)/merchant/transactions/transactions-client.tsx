@@ -9,7 +9,6 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  Download,
   ReceiptText,
 } from 'lucide-react';
 import {
@@ -31,7 +30,7 @@ import { useCommunityId } from '@/components/providers/session-provider';
 import { useToast } from '@/components/providers/toast-provider';
 import { portalApi } from '@/services/portal';
 import { date, humanise, money, num } from '@/lib/format';
-import { downloadCsv } from '@/lib/csv';
+import { ExportMenu } from '@/components/export-menu';
 import type {
   CoaChoice,
   MerchantTransaction,
@@ -130,6 +129,19 @@ export function TransactionsClient({ initial }: { initial: MerchantTransactionPa
   const rows = data?.items ?? [];
   const total = data?.total ?? 0;
   const lastPage = Math.max(1, data?.pages ?? 1);
+  const exportRows = rows.map((t) => ({
+    Date: date(t.createdAt, 'datetime'),
+    Transaction: typeLabel(t),
+    Direction: t.credit ? 'In' : 'Out',
+    Amount: money(t.amount, t.currencyCode),
+    Fee: money(t.feeAmount, t.currencyCode),
+    Status: humanise(t.status),
+    Reference: t.reference,
+    Counterparty: t.counterparty,
+    Reason: t.reason,
+    Expense: t.expense ? `${t.expense.reference} · ${t.expense.payee}` : null,
+    'Chart of account': t.coaAccount ? `${t.coaAccount.code} · ${t.coaAccount.name}` : 'Unassigned',
+  }));
 
   /** Any filter change invalidates the page number it was read on. */
   const resetTo =
@@ -286,34 +298,12 @@ export function TransactionsClient({ initial }: { initial: MerchantTransactionPa
             </span>
           }
           action={
-            <Button
+            <ExportMenu
               size="sm"
-              variant="secondary"
-              icon={<Download className="h-3.5 w-3.5" />}
-              disabled={rows.length === 0}
-              onClick={() =>
-                downloadCsv(
-                  `merchant-transactions-page-${page}.csv`,
-                  rows.map((t) => ({
-                    Date: date(t.createdAt, 'datetime'),
-                    Transaction: typeLabel(t),
-                    Direction: t.credit ? 'In' : 'Out',
-                    Amount: money(t.amount, t.currencyCode),
-                    Fee: money(t.feeAmount, t.currencyCode),
-                    Status: humanise(t.status),
-                    Reference: t.reference,
-                    Counterparty: t.counterparty,
-                    Reason: t.reason,
-                    Expense: t.expense ? `${t.expense.reference} · ${t.expense.payee}` : null,
-                    'Chart of account': t.coaAccount
-                      ? `${t.coaAccount.code} · ${t.coaAccount.name}`
-                      : 'Unassigned',
-                  })),
-                )
-              }
-            >
-              Export this page
-            </Button>
+              title="Merchant transaction history"
+              filename={`merchant-transactions-page-${page}`}
+              rows={exportRows}
+            />
           }
         />
 
