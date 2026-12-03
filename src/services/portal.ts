@@ -204,6 +204,7 @@ export const portalApi = {
         status: string;
         otpRequired: boolean;
         message?: string;
+        fieldErrors?: Record<string, string>;
       };
     }>(path(communityId, '/verification-profile'), body),
   corporateWalletStatus: (communityId: string) =>
@@ -211,6 +212,7 @@ export const portalApi = {
       status: string;
       otpRequired: boolean;
       failureReason?: string | null;
+      fieldErrors?: Record<string, string>;
     }>(path(communityId, '/corporate-wallet/status')),
   verifyCorporateWalletOtp: (communityId: string, otp: string) =>
     post<{ status: string; otpRequired: boolean }>(

@@ -18,6 +18,7 @@ import { Button, Callout, Field, Input, Select, Textarea } from '@/components/ui
 import { useSession } from '@/components/providers/session-provider';
 import { portalApi } from '@/services/portal';
 import { uploadImage } from '@/lib/upload';
+import { ApiError } from '@/lib/api';
 import { COMMUNITY_SIZE_BANDS, COMMUNITY_TYPES, type VerificationProfileInput } from '@/types';
 
 const COMPANY_TYPES = [
@@ -91,6 +92,31 @@ const STEP_TITLES = [
 const draftKey = (id: string) => `rendi:verification-profile:${id}`;
 const neverChanges = () => () => {};
 
+type RegistrationFieldErrors = Record<string, string>;
+
+function stepForField(field: string) {
+  if (['communityType', 'companySize', 'foundedYear'].includes(field)) return 0;
+  if (['address', 'city', 'state'].includes(field)) return 1;
+  if (['registrationNumber', 'companyType', 'taxId'].includes(field)) return 2;
+  if (
+    [
+      'registrarFirstName',
+      'registrarLastName',
+      'registrarDateOfBirth',
+      'registrarGender',
+      'bvn',
+      'nin',
+    ].includes(field)
+  )
+    return 3;
+  return field === 'transactionPin' ? 4 : 0;
+}
+
+function firstErrorStep(errors: RegistrationFieldErrors) {
+  const steps = Object.keys(errors).map(stepForField);
+  return steps.length ? Math.min(...steps) : 0;
+}
+
 function readDraft(id: string): Partial<Draft> {
   try {
     return JSON.parse(window.localStorage.getItem(draftKey(id)) ?? '{}') as Partial<Draft>;
@@ -142,6 +168,7 @@ export function VerificationProfileModal(props: {
     status: string;
     otpRequired: boolean;
     failureReason?: string | null;
+    fieldErrors?: RegistrationFieldErrors;
   } | null;
 }) {
   const ready = useSyncExternalStore(
@@ -168,11 +195,13 @@ function VerificationProfileForm({
     registrarFirstName: saved.registrarFirstName || user.firstName || '',
     registrarLastName: saved.registrarLastName || user.lastName || '',
   }));
-  const [step, setStep] = useState(0);
+  const initialFieldErrors = corporateWalletStatus?.fieldErrors ?? {};
+  const [step, setStep] = useState(() => firstErrorStep(initialFieldErrors));
   const [touched, setTouched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(corporateWalletStatus?.failureReason ?? null);
+  const [fieldErrors, setFieldErrors] = useState<RegistrationFieldErrors>(initialFieldErrors);
   const [otpMode, setOtpMode] = useState(
     !profileRequired && Boolean(corporateWalletStatus?.otpRequired),
   );
@@ -189,8 +218,15 @@ function VerificationProfileForm({
     }
   }, [communityId, draft]);
 
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
+    setFieldErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  };
 
   const hasMembers = draft.hasExistingMembers === 'yes';
   const currentYear = new Date().getFullYear();
@@ -295,6 +331,13 @@ function VerificationProfileForm({
       }
       setLoading(false);
     } catch (cause) {
+      const body = cause instanceof ApiError ? (cause.body as { fieldErrors?: unknown } | null) : null;
+      const rejected =
+        body?.fieldErrors && typeof body.fieldErrors === 'object' && !Array.isArray(body.fieldErrors)
+          ? (body.fieldErrors as RegistrationFieldErrors)
+          : {};
+      setFieldErrors(rejected);
+      if (Object.keys(rejected).length) setStep(firstErrorStep(rejected));
       setError(cause instanceof Error ? cause.message : 'Could not create the corporate account.');
       setLoading(false);
     }
@@ -426,7 +469,16 @@ function VerificationProfileForm({
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-8">
           {error && (
             <div className="mb-5">
-              <Callout tone="danger">{error}</Callout>
+              <Callout tone="danger">
+                <p>{error}</p>
+                {Object.keys(fieldErrors).length > 0 && (
+                  <ul className="mt-2 list-disc space-y-1 pl-5">
+                    {Object.entries(fieldErrors).map(([field, message]) => (
+                      <li key={field}>{message}</li>
+                    ))}
+                  </ul>
+                )}
+              </Callout>
             </div>
           )}
           {step === 0 && <OrganisationStep draft={draft} set={set} touched={touched} />}
@@ -480,7 +532,11 @@ function VerificationProfileForm({
           </p>
           <div className="flex-1 sm:hidden" />
           <Button type="submit" size="lg" variant="blue" loading={loading} disabled={uploading}>
-            {step === 5 ? 'Create corporate account' : 'Next'}
+            {step === 5
+              ? corporateWalletStatus?.status === 'FAILED'
+                ? 'Correct details and try again'
+                : 'Create corporate account'
+              : 'Next'}
           </Button>
         </div>
       </form>

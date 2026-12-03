@@ -79,6 +79,7 @@ export interface CommunitySummary {
     status: string;
     otpRequired: boolean;
     failureReason?: string | null;
+    fieldErrors?: Record<string, string>;
   } | null;
   /** Legal identity selected during onboarding; null only for legacy records. */
   isRegistered?: boolean | null;
