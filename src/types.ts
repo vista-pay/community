@@ -1977,6 +1977,9 @@ export type CoaSelectionKey =
   | 'SAVINGS_PRODUCT'
   | 'CONTRIBUTION_GROUP'
   | 'LOAN_PRODUCT'
+  | 'CAPITAL_INVESTMENT'
+  | 'SHARE_SUBSCRIPTIONS'
+  | 'SHARE_CAPITAL'
   | 'WELFARE_GRANT'
   | 'MERCHANT_MONEY_IN'
   | 'MERCHANT_MONEY_OUT';
@@ -2994,35 +2997,6 @@ export interface SharesOverview {
   };
 }
 
-export interface Investment {
-  id: string;
-  communityId: string;
-  name: string;
-  institution: string;
-  instrumentType: string;
-  currencyCode: string;
-  principal: Money;
-  returns: Money;
-  returnedPrincipal: Money;
-  placedAt: IsoDate;
-  maturityAt: IsoDate | null;
-  status: 'ACTIVE' | 'MATURED' | 'CLOSED';
-  note: string | null;
-  recordedById: string;
-  journalEntryId: string | null;
-  createdAt: IsoDate;
-  updatedAt: IsoDate;
-}
-
-export interface InvestmentsOverview {
-  investments: Investment[];
-  totals: {
-    activeCount: number;
-    placed: Money;
-    returns: Money;
-  };
-}
-
 export type CapitalPlanType = 'SHARE' | 'INVESTMENT';
 export type CapitalPlanStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'CLOSED';
 
@@ -3042,8 +3016,10 @@ export interface CapitalPlan {
   minimumContribution: Money;
   maximumContribution: Money | null;
   targetAmount: Money | null;
+  frequency: 'FLEXIBLE' | 'WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'ANNUALLY';
   startsAt: IsoDate;
   closesAt: IsoDate | null;
+  cycleLabel: string | null;
   allowMultipleSubscriptions: boolean;
   allowRecurringContributions: boolean;
   allowContributionsAfterTarget: boolean;
@@ -3055,6 +3031,9 @@ export interface CapitalPlan {
   totalSharesAvailable: number | null;
   allowPartialSharePayments: boolean;
   allocationRequiresApproval: boolean;
+  balanceAccountCode: string | null;
+  issuedShareAccountCode: string | null;
+  eligibleMembers?: Array<{ memberId: string }>;
   _count?: { subscriptions: number };
 }
 
@@ -3108,8 +3087,25 @@ export interface CapitalPlansOverview {
     id: string;
     subscriptionId: string;
     shares: number;
+    pricePerShare: Money;
     amount: Money;
+    status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVERSED';
     reference: string;
+    note: string | null;
+    approvedAt: IsoDate | null;
+    createdAt: IsoDate;
+    subscription: {
+      memberId: string;
+      cycleNumber: number;
+      plan: { name: string; currencyCode: string };
+      member?: {
+        memberCode: string | null;
+        user: {
+          email: string;
+          profile: { firstName?: string | null; lastName?: string | null } | null;
+        };
+      };
+    };
   }>;
   totals: {
     activePlans: number;

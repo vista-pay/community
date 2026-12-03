@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { PiggyBank, TrendingUp, Users } from 'lucide-react';
+import { PiggyBank, TrendingUp } from 'lucide-react';
 import { communityGetSafe } from '@/server/portal-data';
-import type { InvestmentsOverview, SharesOverview, SavingsOverview } from '@/types';
+import type {
+ CapitalPlansOverview,
+ SavingsOverview,
+} from '@/types';
 import { Card, PageHeader } from '@/components/ui';
 import { money } from '@/lib/format';
 
@@ -15,28 +18,21 @@ export const metadata: Metadata = { title: 'Assets' };
  * distinction visible without forcing an officer through the books.
  */
 export default async function AssetsPage() {
- const [shares, investments, savings] = await Promise.all([
- communityGetSafe<SharesOverview>('/portal/assets/shares'),
- communityGetSafe<InvestmentsOverview>('/portal/assets/investments'),
+ const [capital, savings] = await Promise.all([
+ communityGetSafe<CapitalPlansOverview>('/portal/capital-plans'),
  communityGetSafe<SavingsOverview>('/portal/savings/accounts'),
  ]);
 
  const sections = [
  {
- href: '/assets/shares',
- label: 'Shares',
- description: "Members' equity in the cooperative",
- icon: Users,
- figure: shares ? `${shares.totals.outstandingShares} shares` : '—',
- detail: shares ? money(shares.totals.shareCapital) : 'No share records yet',
- },
- {
- href: '/assets/investment',
- label: 'Investment',
- description: "The community's own placements and returns",
+ href: '/assets/capital-plans',
+ label: 'Shares & Investments',
+ description: 'Plans, subscriptions, gradual contributions and opening balances',
  icon: TrendingUp,
- figure: investments ? money(investments.totals.placed) : '—',
- detail: investments ? `${money(investments.totals.returns)} in returns` : 'No investments yet',
+ figure: capital
+ ? money(Number(capital.totals.shareCapital) + Number(capital.totals.investmentBalance))
+ : '—',
+ detail: capital ? `${capital.totals.activePlans} active plans` : 'No member plans yet',
  },
  {
  href: '/assets/savings',
@@ -52,10 +48,10 @@ export default async function AssetsPage() {
  <>
  <PageHeader
  title="Assets"
- subtitle="Shares, investments and savings — what the community owns and what it holds for members"
+ subtitle="Member shares, investment contributions and savings"
  breadcrumb={<span>Community</span>}
  />
- <div className="grid gap-4 md:grid-cols-3">
+ <div className="grid gap-4 md:grid-cols-2">
  {sections.map((section) => (
  <Link key={section.href} href={section.href as never} className="group">
  <Card className="h-full transition-colors group-hover:border-brand-200">

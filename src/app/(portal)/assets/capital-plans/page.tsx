@@ -5,7 +5,7 @@ import { ApiUnavailable } from '@/components/portal/api-unavailable';
 import type { CapitalPlansOverview, MemberRow } from '@/types';
 import { CapitalPlansClient } from './capital-plans-client';
 
-export const metadata: Metadata = { title: 'Shares & Investments' };
+export const metadata: Metadata = { title: 'Member Shares & Investments' };
 
 export default async function CapitalPlansPage() {
   let overview: CapitalPlansOverview;

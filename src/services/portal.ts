@@ -16,13 +16,10 @@ import type {
   AccountOfficerCard,
   AccountOfficerMessage,
   AccountingPeriod,
-  Investment,
-  InvestmentsOverview,
   CapitalContribution,
   CapitalPlan,
   CapitalPlanStatus,
   CapitalPlansOverview,
-  SharesOverview,
   BranchAccess,
   BranchDetail,
   BranchesOverview,
@@ -95,7 +92,6 @@ import type {
   SavingsWithdrawalRequestRow,
   ServiceCatalogItem,
   ServiceRequest,
-  ShareMovement,
   Statements,
   StaffInvitation,
   Subscription,
@@ -702,53 +698,17 @@ export const portalApi = {
 
   // ───────────────────────────── Assets ─────────────────────────────
 
-  shares: (communityId: string) => get<SharesOverview>(path(communityId, '/portal/assets/shares')),
-
-  recordShareMovement: (
-    communityId: string,
-    body: {
-      type: 'PURCHASE' | 'REDEMPTION';
-      memberId: string;
-      shares: number;
-      pricePerShare: string;
-      recordedAt?: string;
-      note?: string;
-    },
-  ) => post<ShareMovement>(path(communityId, '/portal/assets/shares'), body),
-
-  investments: (communityId: string) =>
-    get<InvestmentsOverview>(path(communityId, '/portal/assets/investments')),
-
-  createInvestment: (
-    communityId: string,
-    body: {
-      name: string;
-      institution: string;
-      instrumentType: string;
-      principal: string;
-      placedAt: string;
-      maturityAt?: string;
-      note?: string;
-    },
-  ) => post<Investment>(path(communityId, '/portal/assets/investments'), body),
-
-  recordInvestmentReturn: (
-    communityId: string,
-    investmentId: string,
-    body: {
-      principal: string;
-      returns: string;
-      returnedAt?: string;
-      note?: string;
-    },
-  ) =>
-    post<Investment>(path(communityId, `/portal/assets/investments/${investmentId}/returns`), body),
-
   capitalPlans: (communityId: string) =>
     get<CapitalPlansOverview>(path(communityId, '/portal/capital-plans')),
 
   createCapitalPlan: (communityId: string, body: Record<string, unknown>) =>
     post<CapitalPlan>(path(communityId, '/portal/capital-plans'), body),
+
+  updateCapitalPlan: (
+    communityId: string,
+    planId: string,
+    body: Record<string, unknown>,
+  ) => patch<CapitalPlan>(path(communityId, `/portal/capital-plans/${planId}`), body),
 
   setCapitalPlanStatus: (communityId: string, planId: string, status: CapitalPlanStatus) =>
     patch<CapitalPlan>(path(communityId, `/portal/capital-plans/${planId}/status`), { status }),

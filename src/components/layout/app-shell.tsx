@@ -134,9 +134,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
  exact: true,
  countKey: 'savings',
  children: [
- { href: '/assets/capital-plans' as Route, label: 'Shares & investments', icon: TrendingUp, countKey: 'savings' },
- { href: '/assets/shares', label: 'Shares', icon: Users, countKey: 'savings' },
- { href: '/assets/investment', label: 'Investment', icon: TrendingUp, countKey: 'savings' },
+ { href: '/assets/capital-plans' as Route, label: 'Member shares & investments', icon: TrendingUp, countKey: 'savings' },
  { href: '/assets/savings', label: 'Savings', icon: PiggyBank, countKey: 'savings' },
  ],
  },
