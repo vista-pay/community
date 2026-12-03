@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Building2, Check, CreditCard, Eye, MailCheck, ShieldCheck, UserRound, X } from 'lucide-react';
-import { Button, Callout, Field, Input, PasswordInput, Segmented, Select, Textarea } from '@/components/ui';
+import { Button, Callout, Field, Input, PasswordInput, Segmented, Textarea } from '@/components/ui';
 import { post } from '@/lib/api';
 import { cn } from '@/lib/format';
 
@@ -74,13 +74,12 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
   const [registeredCommunityId, setRegisteredCommunityId] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
   const [country, setCountry] = useState('NGA');
-  const [isRegistered, setIsRegistered] = useState<boolean | null>(null);
-  const [registrationNumber, setRegistrationNumber] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
 
   // ── Step 2 · the administrator ──
-  const [registrarName, setRegistrarName] = useState('');
+  const [registrarFirstName, setRegistrarFirstName] = useState('');
+  const [registrarLastName, setRegistrarLastName] = useState('');
   const [registrarEmail, setRegistrarEmail] = useState('');
   const [registrarPhone, setRegistrarPhone] = useState('');
 
@@ -129,11 +128,10 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
     !emailBad(email) &&
     !phoneBad(phone) &&
     !comingSoon &&
-    isRegistered !== null &&
-    (!isRegistered || registrationNumber.trim().length >= 3) &&
     (signedIn || (!passwordBad && !mismatch));
 
-  const registrarNameBad = registrarName.trim().length < 3;
+  const registrarNameBad =
+    registrarFirstName.trim().length < 1 || registrarLastName.trim().length < 1;
   // The same address on both halves is the one mistake this flow has to catch
   // before the API does, because the consequence is permanent: the official
   // address is reserved, and the person who used their own would never be
@@ -149,10 +147,6 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
     { key: 'plan', label: 'Choose a plan' },
     ...(signedIn ? [] : [{ key: 'verify' as Step, label: 'Confirm email' }]),
   ];
-  const unregisteredPlanLocked = (plan: OnboardingPlan) =>
-    isRegistered === false &&
-    !plan.isNegotiated &&
-    !plans.filter((candidate) => !candidate.isNegotiated).slice(0, 2).some((candidate) => candidate.id === plan.id);
 
   function advance(to: Step, valid: boolean) {
     setTouched(true);
@@ -171,9 +165,8 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
       email: email.trim().toLowerCase(),
       phone: phone.trim(),
       country,
-      isRegistered,
-      ...(isRegistered ? { registrationNumber: registrationNumber.trim() } : {}),
-      registrarName: registrarName.trim(),
+      registrarFirstName: registrarFirstName.trim(),
+      registrarLastName: registrarLastName.trim(),
       registrarEmail: registrarEmail.trim().toLowerCase(),
       registrarPhone: registrarPhone.trim(),
       ...(planId ? { planId } : {}),
@@ -287,58 +280,13 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
               <Segmented label="Country" value={country} onChange={setCountry} options={COUNTRIES} />
             </Field>
 
-            <Field
-              label="Is your community registered?"
-              htmlFor="cm-registered"
-              required
-              hint="This determines the account and verification documents we create for you"
-              error={touched && isRegistered === null && 'Choose Yes or No.'}
-            >
-              <Select
-                id="cm-registered"
-                value={isRegistered === null ? '' : isRegistered ? 'yes' : 'no'}
-                onChange={(event) => {
-                  const registered = event.target.value === 'yes';
-                  setIsRegistered(registered);
-                  if (!registered) {
-                    setRegistrationNumber('');
-                    const firstPlan = plans.filter((plan) => !plan.isNegotiated)[0];
-                    if (firstPlan) setPlanId(firstPlan.id);
-                  }
-                }}
-                invalid={touched && isRegistered === null}
-              >
-                <option value="">Select an answer…</option>
-                <option value="yes">Yes — legally registered</option>
-                <option value="no">No — informal or unregistered</option>
-              </Select>
-            </Field>
-
-            {isRegistered && (
-              <Field
-                label="Registration number"
-                htmlFor="cm-registration-number"
-                required
-                hint="CAC, cooperative or association registration number"
-                error={touched && registrationNumber.trim().length < 3 && 'Enter the registration number.'}
-              >
-                <Input
-                  id="cm-registration-number"
-                  value={registrationNumber}
-                  onChange={(event) => setRegistrationNumber(event.target.value.toUpperCase())}
-                  invalid={touched && registrationNumber.trim().length < 3}
-                  placeholder="RC1234567"
-                />
-              </Field>
-            )}
-
             {comingSoon && (
               <div className="sm:col-span-2">
                 <Callout tone="warning" title={`Coming soon to ${comingSoon}`}>
                   Rendi Communities is not live in {comingSoon} yet — registration is currently
                   open to communities in Nigeria. Leave your community&rsquo;s details at{' '}
-                  <a className="font-medium underline" href="mailto:hello@rendi.app">
-                    hello@rendi.app
+                  <a className="font-medium underline" href="mailto:hello@rendi.ng">
+                    hello@rendi.ng
                   </a>{' '}
                   and we will write the moment it opens.
                 </Callout>
@@ -394,20 +342,35 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
         >
           <div className="grid gap-5 sm:grid-cols-2">
             <Field
-              className="sm:col-span-2"
-              label="Full name"
-              htmlFor="rg-name"
+              label="First name"
+              htmlFor="rg-first-name"
               required
-              error={touched && registrarNameBad && 'Enter your full name.'}
+              error={touched && !registrarFirstName.trim() && 'Enter your first name.'}
             >
               <Input
-                id="rg-name"
-                value={registrarName}
-                onChange={(e) => setRegistrarName(e.target.value)}
-                invalid={touched && registrarNameBad}
-                autoComplete="name"
-                placeholder="Adaeze Okonkwo"
+                id="rg-first-name"
+                value={registrarFirstName}
+                onChange={(e) => setRegistrarFirstName(e.target.value)}
+                invalid={touched && !registrarFirstName.trim()}
+                autoComplete="given-name"
+                placeholder="Adaeze"
                 autoFocus
+              />
+            </Field>
+
+            <Field
+              label="Last name"
+              htmlFor="rg-last-name"
+              required
+              error={touched && !registrarLastName.trim() && 'Enter your last name.'}
+            >
+              <Input
+                id="rg-last-name"
+                value={registrarLastName}
+                onChange={(e) => setRegistrarLastName(e.target.value)}
+                invalid={touched && !registrarLastName.trim()}
+                autoComplete="family-name"
+                placeholder="Okonkwo"
               />
             </Field>
 
@@ -499,13 +462,9 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
                   <button
                     key={plan.id}
                     type="button"
-                    disabled={unregisteredPlanLocked(plan)}
                     onClick={() => setPlanId(plan.id)}
                     className={cn(
                       'rounded-2xl border p-4 text-left transition',
-                      unregisteredPlanLocked(plan)
-                        ? 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-60'
-                        : '',
                       planId === plan.id
                         ? 'border-blue-600 bg-blue-50/50 ring-1 ring-blue-600'
                         : 'border-slate-200 hover:border-slate-300',
@@ -530,11 +489,6 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
                         : 'Unlimited Ajo groups'}
                       {plan.trialDays > 0 ? ` · ${plan.trialDays}-day free trial` : ''}
                     </p>
-                    {unregisteredPlanLocked(plan) && (
-                      <p className="mt-2 text-xs font-semibold text-amber-700">
-                        Corporate registration is required for this plan.
-                      </p>
-                    )}
                   </button>
                 ),
               )}

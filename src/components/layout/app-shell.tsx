@@ -413,7 +413,9 @@ export function AppShell({ children }: { children: ReactNode }) {
  // this one has nowhere to send the owner — the form *is* the destination,
  // so it renders inline rather than offering a link. It takes precedence
  // over the listing mandate, which only applies once verified anyway.
- const mustCompleteProfile = Boolean(community?.verificationProfileRequired);
+ const mustCompleteProfile = Boolean(
+   community?.verificationProfileRequired || community?.corporateWalletSetupRequired,
+ );
 
  // A subscription that is past due (or already held) is a debt to Rendi, not
  // a notice: the community cannot use the portal until it is settled. Like
@@ -433,8 +435,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <VerificationProfileModal
           communityId={community.id}
           communityName={community.name}
-          isRegistered={community.isRegistered ?? null}
-          registrationNumber={community.registrationNumber ?? null}
+          profileRequired={Boolean(community.verificationProfileRequired)}
+          corporateWalletStatus={community.corporateWalletStatus ?? null}
         />
       )}
  {mustSetUpListing && !mustCompleteProfile && (

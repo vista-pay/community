@@ -32,6 +32,8 @@ interface RawCommunity {
   memberCount: number;
   listingSetupRequired: boolean;
   verificationProfileRequired: boolean;
+  corporateWalletSetupRequired?: boolean;
+  corporateWalletStatus?: CommunitySummary['corporateWalletStatus'];
 }
 
 /**

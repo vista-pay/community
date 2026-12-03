@@ -22,11 +22,8 @@ export async function POST(req: NextRequest) {
       phone: body.phone,
       password: body.password,
       country: body.country,
-      isRegistered: body.isRegistered,
-      ...(body.registrationNumber
-        ? { registrationNumber: body.registrationNumber }
-        : {}),
-      registrarName: body.registrarName,
+      registrarFirstName: body.registrarFirstName,
+      registrarLastName: body.registrarLastName,
       registrarEmail: body.registrarEmail,
       registrarPhone: body.registrarPhone,
       // The plan chosen at onboarding. Omitted means the base plan — every

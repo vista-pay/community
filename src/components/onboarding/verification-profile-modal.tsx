@@ -1,187 +1,246 @@
 'use client';
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-  type ReactNode,
-} from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Building2,
+  CheckCircle2,
   FileCheck2,
+  KeyRound,
   Loader2,
   MapPin,
   Paperclip,
   ShieldCheck,
   Trash2,
+  UserRound,
 } from 'lucide-react';
-import { Button, Callout, Field, Input, Segmented, Select, Textarea } from '@/components/ui';
+import { Button, Callout, Field, Input, Select, Textarea } from '@/components/ui';
+import { useSession } from '@/components/providers/session-provider';
 import { portalApi } from '@/services/portal';
 import { uploadImage } from '@/lib/upload';
-import { COMMUNITY_SIZE_BANDS, COMMUNITY_TYPES } from '@/types';
-import type { VerificationProfileInput } from '@/types';
+import { COMMUNITY_SIZE_BANDS, COMMUNITY_TYPES, type VerificationProfileInput } from '@/types';
 
-const COUNTRIES = [
-  { value: 'NGA', label: 'Nigeria' },
-  { value: 'GHA', label: 'Ghana' },
-  { value: 'KEN', label: 'Kenya' },
+const COMPANY_TYPES = [
+  { value: 'RC', label: 'Registered company (RC)' },
+  { value: 'BN', label: 'Business name (BN)' },
+  { value: 'IT', label: 'Incorporated trustees (IT)' },
+  { value: 'COOP', label: 'Cooperative society' },
+  { value: 'LP', label: 'Limited partnership (LP)' },
+  { value: 'LLP', label: 'Limited liability partnership (LLP)' },
 ];
 
 interface Draft {
-  country: string;
   communityType: string;
   companySize: string;
-  hasExistingMembers: 'yes' | 'no' | '';
+  hasExistingMembers: '' | 'yes' | 'no';
   existingMemberCount: string;
+  foundedYear: string;
+  website: string;
   address: string;
   city: string;
   state: string;
-  foundedYear: string;
   registrationNumber: string;
-  website: string;
+  companyType: string;
+  taxId: string;
   cacDocumentUrl: string;
   cacDocumentName: string;
+  registrarFirstName: string;
+  registrarLastName: string;
+  registrarDateOfBirth: string;
+  registrarGender: string;
+  bvn: string;
+  nin: string;
+  transactionPin: string;
+  transactionPinConfirmation: string;
 }
 
 const EMPTY: Draft = {
-  country: 'NGA',
   communityType: '',
   companySize: '',
   hasExistingMembers: '',
   existingMemberCount: '',
+  foundedYear: '',
+  website: '',
   address: '',
   city: '',
   state: '',
-  foundedYear: '',
   registrationNumber: '',
-  website: '',
+  companyType: '',
+  taxId: '',
   cacDocumentUrl: '',
   cacDocumentName: '',
+  registrarFirstName: '',
+  registrarLastName: '',
+  registrarDateOfBirth: '',
+  registrarGender: '',
+  bvn: '',
+  nin: '',
+  transactionPin: '',
+  transactionPinConfirmation: '',
 };
 
-/** Per community, so switching workspaces cannot show the wrong draft. */
-const draftKey = (communityId: string) => `rendi:verification-profile:${communityId}`;
+const STEP_TITLES = [
+  'The organisation',
+  'Where you operate',
+  'Corporate registration evidence',
+  'Registrar information',
+  'Create transaction PIN',
+  'Confirm transaction PIN',
+];
 
-/**
- * Nothing else writes this key, so there is no change to subscribe to — the
- * store is read once, at mount, and owned by React state from then on.
- */
+const draftKey = (id: string) => `rendi:verification-profile:${id}`;
 const neverChanges = () => () => {};
 
-function readDraft(communityId: string): Draft {
+function readDraft(id: string): Partial<Draft> {
   try {
-    const saved = window.localStorage.getItem(draftKey(communityId));
-    return saved ? { ...EMPTY, ...(JSON.parse(saved) as Partial<Draft>) } : EMPTY;
+    return JSON.parse(window.localStorage.getItem(draftKey(id)) ?? '{}') as Partial<Draft>;
   } catch {
-    // Corrupt JSON, or storage unavailable in private mode. An empty form is
-    // a far better outcome than a modal that throws and cannot be dismissed.
-    return EMPTY;
+    return {};
   }
 }
 
-/**
- * The step registration cannot finish without.
- *
- * It has no close affordance of any kind — no X, no Escape, no backdrop
- * click — because a community that skips it sits in the review queue with
- * nothing a reviewer can decide on, and the owner has no way back to a form
- * they dismissed. The portal behind it is deliberately unreachable.
- *
- * Answers are mirrored into localStorage on every keystroke. Someone will
- * close the tab to go and find their CAC number, and losing a half-filled
- * form to that is the fastest way to lose the registration entirely.
- */
+function persistedDraft(draft: Draft): Partial<Draft> {
+  // Personal identity and credentials deliberately never enter browser storage.
+  return {
+    communityType: draft.communityType,
+    companySize: draft.companySize,
+    hasExistingMembers: draft.hasExistingMembers,
+    existingMemberCount: draft.existingMemberCount,
+    foundedYear: draft.foundedYear,
+    website: draft.website,
+    address: draft.address,
+    city: draft.city,
+    state: draft.state,
+    registrationNumber: draft.registrationNumber,
+    companyType: draft.companyType,
+    taxId: draft.taxId,
+    cacDocumentUrl: draft.cacDocumentUrl,
+    cacDocumentName: draft.cacDocumentName,
+    registrarFirstName: draft.registrarFirstName,
+    registrarLastName: draft.registrarLastName,
+    registrarGender: draft.registrarGender,
+  };
+}
+
+function latestAdultDate() {
+  const today = new Date();
+  today.setFullYear(today.getFullYear() - 18);
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${today.getFullYear()}-${month}-${day}`;
+}
+
+function isAdultDate(value: string) {
+  return Boolean(value && value <= latestAdultDate());
+}
+
 export function VerificationProfileModal(props: {
   communityId: string;
   communityName: string;
-  isRegistered: boolean | null;
-  registrationNumber: string | null;
+  profileRequired: boolean;
+  corporateWalletStatus: {
+    status: string;
+    otpRequired: boolean;
+    failureReason?: string | null;
+  } | null;
 }) {
-  // The saved draft is external state, and this is how React reads one
-  // without a hydration mismatch: the server snapshot is `false`, so the
-  // first paint is the scrim alone, and the form mounts on the client with
-  // the stored answers already in its initial state.
   const ready = useSyncExternalStore(
     neverChanges,
     () => true,
     () => false,
   );
-
-  if (!ready) {
-    return <div className="fixed inset-0 z-[110] bg-navy-950/70 backdrop-blur-sm" aria-hidden />;
-  }
-
+  if (!ready) return <div className="fixed inset-0 z-[110] bg-navy-950/70 backdrop-blur-sm" />;
   return <VerificationProfileForm {...props} />;
 }
 
 function VerificationProfileForm({
   communityId,
   communityName,
-  isRegistered,
-  registrationNumber,
-}: {
-  communityId: string;
-  communityName: string;
-  isRegistered: boolean | null;
-  registrationNumber: string | null;
-}) {
+  profileRequired,
+  corporateWalletStatus,
+}: Parameters<typeof VerificationProfileModal>[0]) {
   const router = useRouter();
-  const [draft, setDraft] = useState<Draft>(() => readDraft(communityId));
+  const { user } = useSession();
+  const saved = readDraft(communityId);
+  const [draft, setDraft] = useState<Draft>(() => ({
+    ...EMPTY,
+    ...saved,
+    registrarFirstName: saved.registrarFirstName || user.firstName || '',
+    registrarLastName: saved.registrarLastName || user.lastName || '',
+  }));
+  const [step, setStep] = useState(0);
   const [touched, setTouched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(corporateWalletStatus?.failureReason ?? null);
+  const [otpMode, setOtpMode] = useState(
+    !profileRequired && Boolean(corporateWalletStatus?.otpRequired),
+  );
+  const [otp, setOtp] = useState('');
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // Writing to an external store is exactly what an effect is for. Every
-  // keystroke, because someone will close the tab to go and find their CAC
-  // number, and losing a half-filled form to that loses the registration.
   useEffect(() => {
     try {
-      window.localStorage.setItem(draftKey(communityId), JSON.stringify(draft));
+      window.localStorage.setItem(draftKey(communityId), JSON.stringify(persistedDraft(draft)));
     } catch {
-      // Private mode, or the quota is full. The form still works.
+      // Storage is optional; the form continues to work without it.
     }
-  }, [draft, communityId]);
+  }, [communityId, draft]);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
-    setDraft((d) => ({ ...d, [key]: value }));
+    setDraft((current) => ({ ...current, [key]: value }));
 
   const hasMembers = draft.hasExistingMembers === 'yes';
-  const countBad =
-    hasMembers && (!/^\d+$/.test(draft.existingMemberCount) || Number(draft.existingMemberCount) < 1);
-  const yearBad =
-    Boolean(draft.foundedYear) &&
-    (!/^\d{4}$/.test(draft.foundedYear) || Number(draft.foundedYear) > new Date().getFullYear());
+  const currentYear = new Date().getFullYear();
+  const stepValid = [
+    Boolean(
+      draft.communityType &&
+      draft.companySize &&
+      draft.hasExistingMembers &&
+      (!hasMembers ||
+        (/^\d+$/.test(draft.existingMemberCount) && Number(draft.existingMemberCount) > 0)) &&
+      (!draft.foundedYear ||
+        (/^\d{4}$/.test(draft.foundedYear) && Number(draft.foundedYear) <= currentYear)),
+    ),
+    draft.address.trim().length >= 5 &&
+      draft.city.trim().length >= 2 &&
+      draft.state.trim().length >= 2,
+    Boolean(draft.registrationNumber.trim() && draft.companyType && draft.taxId.trim()),
+    Boolean(
+      draft.registrarFirstName.trim() &&
+      draft.registrarLastName.trim() &&
+      isAdultDate(draft.registrarDateOfBirth) &&
+      draft.registrarGender &&
+      /^\d{11}$/.test(draft.bvn) &&
+      /^\d{11}$/.test(draft.nin),
+    ),
+    /^\d{4}$/.test(draft.transactionPin),
+    /^\d{4}$/.test(draft.transactionPinConfirmation) &&
+      draft.transactionPin === draft.transactionPinConfirmation,
+  ];
 
-  const invalid = {
-    communityType: !draft.communityType,
-    companySize: !draft.companySize,
-    hasExistingMembers: !draft.hasExistingMembers,
-    existingMemberCount: countBad,
-    address: draft.address.trim().length < 5,
-    city: draft.city.trim().length < 2,
-    state: draft.state.trim().length < 2,
-    foundedYear: yearBad,
-    registrationNumber:
-      isRegistered === true && !(registrationNumber || draft.registrationNumber.trim()),
-    registrationDocument: isRegistered !== null && !draft.cacDocumentUrl,
-  };
-  const valid = !Object.values(invalid).some(Boolean);
+  function next() {
+    setTouched(true);
+    setError(null);
+    if (!stepValid[step]) return;
+    setTouched(false);
+    setStep((value) => Math.min(5, value + 1));
+  }
 
   async function attach(file: File) {
     setError(null);
     setUploading(true);
     try {
-      // `community-documents` accepts PDFs as well as images; the logo folder
-      // is pinned to image-only and would reject a scanned certificate.
       const url = await uploadImage(file, 'community-documents');
-      setDraft((d) => ({ ...d, cacDocumentUrl: url, cacDocumentName: file.name }));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not upload that document.');
+      setDraft((current) => ({
+        ...current,
+        cacDocumentUrl: url,
+        cacDocumentName: file.name,
+      }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not upload that document.');
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -190,12 +249,12 @@ function VerificationProfileForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (step < 5) return next();
     setTouched(true);
     setError(null);
-    if (!valid || loading || uploading) return;
+    if (!stepValid[5] || loading || uploading) return;
 
     const body: VerificationProfileInput = {
-      country: draft.country,
       communityType: draft.communityType,
       companySize: draft.companySize,
       hasExistingMembers: hasMembers,
@@ -204,440 +263,655 @@ function VerificationProfileForm({
       city: draft.city.trim(),
       state: draft.state.trim(),
       ...(draft.foundedYear ? { foundedYear: Number(draft.foundedYear) } : {}),
-      ...(registrationNumber || draft.registrationNumber.trim()
-        ? { registrationNumber: registrationNumber || draft.registrationNumber.trim() }
-        : {}),
       ...(draft.website.trim() ? { website: draft.website.trim() } : {}),
+      registrationNumber: draft.registrationNumber.trim().toUpperCase(),
+      companyType: draft.companyType,
+      taxId: draft.taxId.trim(),
       ...(draft.cacDocumentUrl ? { cacDocumentUrl: draft.cacDocumentUrl } : {}),
+      registrarFirstName: draft.registrarFirstName.trim(),
+      registrarLastName: draft.registrarLastName.trim(),
+      registrarDateOfBirth: draft.registrarDateOfBirth,
+      registrarGender: draft.registrarGender,
+      bvn: draft.bvn,
+      nin: draft.nin,
+      transactionPin: draft.transactionPin,
+      transactionPinConfirmation: draft.transactionPinConfirmation,
     };
 
     setLoading(true);
     try {
-      await portalApi.submitVerificationProfile(communityId, body);
-      // Only now: a draft cleared before the API accepted it is a draft lost
-      // to a failed request.
-      try {
-        window.localStorage.removeItem(draftKey(communityId));
-      } catch {
-        // Nothing to do — the server has the answers either way.
+      const result = await portalApi.submitVerificationProfile(communityId, body);
+      if (result.corporateAccount?.status === 'ACTIVE' && !result.corporateAccount.otpRequired) {
+        finish();
+        return;
       }
-      // The shell re-reads the session on the server, sees the flag has
-      // flipped, and stops rendering this.
-      router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not submit this for review.');
+      if (result.corporateAccount?.otpRequired) {
+        setOtpMode(true);
+      } else {
+        setError(
+          result.corporateAccount?.message ||
+            'The profile was saved, but the corporate account could not be started. Please try again.',
+        );
+      }
+      setLoading(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not create the corporate account.');
       setLoading(false);
     }
   }
 
+  function finish() {
+    try {
+      window.localStorage.removeItem(draftKey(communityId));
+    } catch {
+      /* optional */
+    }
+    router.refresh();
+  }
+
+  async function verifyOtp(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    if (!/^\d{4,8}$/.test(otp) || loading) {
+      setTouched(true);
+      return;
+    }
+    setLoading(true);
+    try {
+      await portalApi.verifyCorporateWalletOtp(communityId, otp);
+      finish();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'That OTP could not be verified.');
+      setLoading(false);
+    }
+  }
+
+  async function resendOtp() {
+    setError(null);
+    setResending(true);
+    try {
+      await portalApi.resendCorporateWalletOtp(communityId);
+      setResent(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not resend the OTP.');
+    } finally {
+      setResending(false);
+    }
+  }
+
+  if (otpMode) {
+    return (
+      <ModalFrame>
+        <form onSubmit={verifyOtp} className="w-full max-w-md rounded-2xl bg-white p-7 shadow-2xl">
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+            <ShieldCheck className="h-6 w-6" />
+          </span>
+          <h2 className="mt-5 text-xl font-bold text-navy-900">Verify your corporate account</h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">
+            We sent an OTP to the community phone number. Enter it to activate the corporate account
+            for {communityName}.
+          </p>
+          {error && (
+            <div className="mt-5">
+              <Callout tone="danger">{error}</Callout>
+            </div>
+          )}
+          {resent && (
+            <div className="mt-5">
+              <Callout tone="success">A new OTP has been sent.</Callout>
+            </div>
+          )}
+          <Field
+            className="mt-6"
+            label="One-time password"
+            htmlFor="corporate-otp"
+            required
+            error={touched && !/^\d{4,8}$/.test(otp) && 'Enter the 4–8 digit OTP.'}
+          >
+            <Input
+              id="corporate-otp"
+              autoFocus
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={otp}
+              invalid={touched && !/^\d{4,8}$/.test(otp)}
+              onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 8))}
+              placeholder="Enter OTP"
+            />
+          </Field>
+          <Button type="submit" className="mt-5 w-full" size="lg" variant="blue" loading={loading}>
+            Verify and continue
+          </Button>
+          <button
+            type="button"
+            onClick={resendOtp}
+            disabled={resending}
+            className="mt-4 w-full text-center text-sm font-medium text-blue-700 disabled:opacity-50"
+          >
+            {resending ? 'Sending…' : 'Resend OTP'}
+          </button>
+        </form>
+      </ModalFrame>
+    );
+  }
+
   return (
-    // The dialog is pinned to the viewport: header and footer never move, and
-    // only the field area between them scrolls. The page behind must not
-    // scroll either — the title is what tells the owner what this wall is.
-    <div
-      className="fixed inset-0 z-[110] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-sm"
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="verification-profile-title"
-    >
+    <ModalFrame>
       <form
         onSubmit={submit}
         noValidate
         className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
       >
         <div className="shrink-0 border-b border-slate-200 px-6 py-5 sm:px-8">
-          <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-            <ShieldCheck className="h-5 w-5" aria-hidden />
-          </span>
-          <h2 id="verification-profile-title" className="text-xl font-bold text-navy-900">
-            Tell us about {communityName}
-          </h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-            Rendi reviews every community before it can collect contributions, lend or appear in
-            Discover. This is the last step of registration — your answers go straight to the
-            review team.
-          </p>
-        </div>
-
-        <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-6 py-6 sm:px-8">
-          {error && <Callout tone="danger">{error}</Callout>}
-
-          <section className="space-y-5">
-            <SectionLabel icon={<Building2 className="h-3.5 w-3.5" />} title="The organisation" />
-
-            <Field label="Country" htmlFor="vp-country" required>
-              <Segmented
-                label="Country"
-                value={draft.country}
-                onChange={(v) => set('country', v)}
-                options={COUNTRIES}
-              />
-            </Field>
-
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field
-                label="What kind of community is this?"
-                htmlFor="vp-type"
-                required
-                error={touched && invalid.communityType && 'Pick the closest match.'}
-              >
-                <Select
-                  id="vp-type"
-                  value={draft.communityType}
-                  invalid={touched && invalid.communityType}
-                  onChange={(e) => set('communityType', e.target.value)}
-                >
-                  <option value="">Select…</option>
-                  {COMMUNITY_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-
-              <Field
-                label="How many members do you expect?"
-                htmlFor="vp-size"
-                required
-                hint="A rough band is fine"
-                error={touched && invalid.companySize && 'Pick a size band.'}
-              >
-                <Select
-                  id="vp-size"
-                  value={draft.companySize}
-                  invalid={touched && invalid.companySize}
-                  onChange={(e) => set('companySize', e.target.value)}
-                >
-                  <option value="">Select…</option>
-                  {COMMUNITY_SIZE_BANDS.map((band) => (
-                    <option key={band} value={band}>
-                      {band} members
-                    </option>
-                  ))}
-                </Select>
-              </Field>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+                Step {step + 1} of 6
+              </p>
+              <h2 className="mt-1 text-xl font-bold text-navy-900">{STEP_TITLES[step]}</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Complete the corporate account for {communityName}.
+              </p>
             </div>
-
-            <Field
-              label="Does the community already have members?"
-              required
-              error={touched && invalid.hasExistingMembers && 'Pick one of the two.'}
-            >
-              {/* Two cards, not a segmented control: an unset segmented reads
-                  as if something is already chosen, and the follow-up count
-                  lives inside the Yes card so the question and its answer
-                  stay one object. */}
-              <div
-                role="radiogroup"
-                aria-label="Does the community already have members?"
-                className="grid gap-3 sm:grid-cols-2"
-              >
-                <MemberOption
-                  selected={draft.hasExistingMembers === 'yes'}
-                  invalid={touched && invalid.hasExistingMembers}
-                  onSelect={() => set('hasExistingMembers', 'yes')}
-                  title="Yes, we have members"
-                  body="The group runs today — on paper, a spreadsheet or another app."
-                >
-                  {hasMembers && (
-                    <div className="mt-3 border-t border-blue-100 pt-3">
-                      <label
-                        htmlFor="vp-count"
-                        className="text-[12.5px] font-medium text-navy-900"
-                      >
-                        Roughly how many?
-                      </label>
-                      <Input
-                        id="vp-count"
-                        inputMode="numeric"
-                        value={draft.existingMemberCount}
-                        invalid={touched && invalid.existingMemberCount}
-                        onChange={(e) =>
-                          set('existingMemberCount', e.target.value.replace(/\D/g, ''))
-                        }
-                        placeholder="120"
-                        className="mt-1.5"
-                        // The card is a radio button; typing must not re-fire it.
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                      <p className="mt-1.5 text-[12px] text-slate-500">
-                        {touched && invalid.existingMemberCount ? (
-                          <span className="text-red-600">Enter a whole number.</span>
-                        ) : (
-                          'A guess is fine — you can import them later from Members → Add.'
-                        )}
-                      </p>
-                    </div>
-                  )}
-                </MemberOption>
-                <MemberOption
-                  selected={draft.hasExistingMembers === 'no'}
-                  invalid={touched && invalid.hasExistingMembers}
-                  onSelect={() => set('hasExistingMembers', 'no')}
-                  title="No, starting fresh"
-                  body="The member list begins here on Rendi."
-                />
-              </div>
-            </Field>
-          </section>
-
-          <section className="space-y-5 border-t border-slate-200 pt-6">
-            <SectionLabel icon={<MapPin className="h-3.5 w-3.5" />} title="Where you operate" />
-
-            <Field
-              label="Address"
-              htmlFor="vp-address"
-              required
-              error={touched && invalid.address && 'Enter the address the community operates from.'}
-            >
-              <Textarea
-                id="vp-address"
-                rows={2}
-                value={draft.address}
-                invalid={touched && invalid.address}
-                onChange={(e) => set('address', e.target.value)}
-                placeholder="14 Allen Avenue, off Opebi Road"
-              />
-            </Field>
-
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field
-                label="City"
-                htmlFor="vp-city"
-                required
-                error={touched && invalid.city && 'Enter a city.'}
-              >
-                <Input
-                  id="vp-city"
-                  value={draft.city}
-                  invalid={touched && invalid.city}
-                  onChange={(e) => set('city', e.target.value)}
-                  placeholder="Ikeja"
-                />
-              </Field>
-
-              <Field
-                label="State or region"
-                htmlFor="vp-state"
-                required
-                error={touched && invalid.state && 'Enter a state or region.'}
-              >
-                <Input
-                  id="vp-state"
-                  value={draft.state}
-                  invalid={touched && invalid.state}
-                  onChange={(e) => set('state', e.target.value)}
-                  placeholder="Lagos"
-                />
-              </Field>
-            </div>
-          </section>
-
-          <section className="space-y-5 border-t border-slate-200 pt-6">
-            <SectionLabel
-              icon={<FileCheck2 className="h-3.5 w-3.5" />}
-              title={isRegistered === false ? 'Responsible person documents' : 'Corporate registration evidence'}
-              body={isRegistered === false
-                ? 'Upload the responsible person’s ID or mandate. Your account remains on the first two plans until corporate credentials are added.'
-                : 'Your registration document is required so Rendi can verify the organisation and activate a corporate merchant account.'}
+            <StepIcon step={step} />
+          </div>
+          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full rounded-full bg-blue-600 transition-all"
+              style={{ width: `${((step + 1) / 6) * 100}%` }}
             />
-
-            <div className="grid gap-5 sm:grid-cols-2">
-              {isRegistered !== false && (
-                <Field
-                  label="Registration number"
-                  htmlFor="vp-reg"
-                  required={isRegistered === true}
-                  hint="CAC or state cooperative registration"
-                  error={touched && invalid.registrationNumber && 'Enter the registration number.'}
-                >
-                  <Input
-                    id="vp-reg"
-                    value={registrationNumber || draft.registrationNumber}
-                    disabled={Boolean(registrationNumber)}
-                    invalid={touched && invalid.registrationNumber}
-                    onChange={(e) => set('registrationNumber', e.target.value.toUpperCase())}
-                    placeholder="RC1234567"
-                  />
-                </Field>
-              )}
-
-              <Field
-                label="Year founded"
-                htmlFor="vp-year"
-                optional
-                error={touched && invalid.foundedYear && 'Enter a four-digit year in the past.'}
-              >
-                <Input
-                  id="vp-year"
-                  inputMode="numeric"
-                  value={draft.foundedYear}
-                  invalid={touched && invalid.foundedYear}
-                  onChange={(e) => set('foundedYear', e.target.value.replace(/\D/g, '').slice(0, 4))}
-                  placeholder="1998"
-                />
-              </Field>
-
-              <Field className="sm:col-span-2" label="Website" htmlFor="vp-website" optional>
-                <Input
-                  id="vp-website"
-                  value={draft.website}
-                  onChange={(e) => set('website', e.target.value)}
-                  placeholder="https://ikejatraders.ng"
-                />
-              </Field>
-            </div>
-
-            <Field
-              label={isRegistered === false ? 'Responsible person ID or signed mandate' : 'CAC certificate or registration document'}
-              required={isRegistered !== null}
-              error={touched && invalid.registrationDocument && (isRegistered === false ? 'Upload the responsible person document.' : 'Upload the registration document.')}
-              hint="PDF or photo, up to about 10MB"
-            >
-              {draft.cacDocumentUrl ? (
-                <div className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5">
-                  <Paperclip className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-emerald-900">
-                    {draft.cacDocumentName || 'Document attached'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setDraft((d) => ({ ...d, cacDocumentUrl: '', cacDocumentName: '' }))}
-                    className="rounded-md p-1.5 text-emerald-800 hover:bg-emerald-100 focus-ring"
-                    aria-label="Remove document"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept="application/pdf,image/*"
-                    className="sr-only"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) void attach(file);
-                    }}
-                  />
-                  <button
-                    type="button"
-                    disabled={uploading}
-                    onClick={() => fileRef.current?.click()}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50/60 px-4 py-3 text-[13px] font-medium text-slate-600 transition hover:border-slate-400 hover:text-navy-900 disabled:cursor-wait focus-ring"
-                  >
-                    {uploading ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Uploading…
-                      </>
-                    ) : (
-                      <>
-                        <Paperclip className="h-4 w-4" aria-hidden /> Attach a document
-                      </>
-                    )}
-                  </button>
-                </>
-              )}
-            </Field>
-          </section>
+          </div>
         </div>
 
-        <div className="flex shrink-0 flex-col gap-3 border-t border-slate-200 bg-slate-50/70 px-6 py-4 sm:flex-row sm:items-center sm:px-8">
-          <p className="text-[12.5px] leading-relaxed text-slate-500">
-            Your answers are saved as you type — you can close this tab and come back.
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-8">
+          {error && (
+            <div className="mb-5">
+              <Callout tone="danger">{error}</Callout>
+            </div>
+          )}
+          {step === 0 && <OrganisationStep draft={draft} set={set} touched={touched} />}
+          {step === 1 && <LocationStep draft={draft} set={set} touched={touched} />}
+          {step === 2 && (
+            <EvidenceStep
+              draft={draft}
+              set={set}
+              touched={touched}
+              uploading={uploading}
+              fileRef={fileRef}
+              attach={attach}
+            />
+          )}
+          {step === 3 && <RegistrarStep draft={draft} set={set} touched={touched} />}
+          {step === 4 && (
+            <PinStep
+              value={draft.transactionPin}
+              set={(value) => set('transactionPin', value)}
+              touched={touched}
+              confirm={false}
+            />
+          )}
+          {step === 5 && (
+            <PinStep
+              value={draft.transactionPinConfirmation}
+              set={(value) => set('transactionPinConfirmation', value)}
+              touched={touched}
+              confirm
+              expected={draft.transactionPin}
+            />
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-3 border-t border-slate-200 bg-slate-50/70 px-6 py-4 sm:px-8">
+          {step > 0 && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setTouched(false);
+                setError(null);
+                setStep(step - 1);
+              }}
+            >
+              Back
+            </Button>
+          )}
+          <p className="hidden flex-1 text-xs text-slate-500 sm:block">
+            Non-sensitive answers are saved on this device.
           </p>
-          <div className="sm:flex-1" />
+          <div className="flex-1 sm:hidden" />
           <Button type="submit" size="lg" variant="blue" loading={loading} disabled={uploading}>
-            Submit for review
+            {step === 5 ? 'Create corporate account' : 'Next'}
           </Button>
         </div>
       </form>
+    </ModalFrame>
+  );
+}
+
+type Setter = <K extends keyof Draft>(key: K, value: Draft[K]) => void;
+
+function OrganisationStep({
+  draft,
+  set,
+  touched,
+}: {
+  draft: Draft;
+  set: Setter;
+  touched: boolean;
+}) {
+  const hasMembers = draft.hasExistingMembers === 'yes';
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field
+          label="Community type"
+          required
+          error={touched && !draft.communityType && 'Select a type.'}
+        >
+          <Select
+            value={draft.communityType}
+            onChange={(e) => set('communityType', e.target.value)}
+          >
+            <option value="">Select…</option>
+            {COMMUNITY_TYPES.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          label="Expected members"
+          required
+          error={touched && !draft.companySize && 'Select a size.'}
+        >
+          <Select value={draft.companySize} onChange={(e) => set('companySize', e.target.value)}>
+            <option value="">Select…</option>
+            {COMMUNITY_SIZE_BANDS.map((band) => (
+              <option key={band} value={band}>
+                {band} members
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <Field
+        label="Does the community already have members?"
+        required
+        error={touched && !draft.hasExistingMembers && 'Select yes or no.'}
+      >
+        <Select
+          value={draft.hasExistingMembers}
+          onChange={(e) => set('hasExistingMembers', e.target.value as Draft['hasExistingMembers'])}
+        >
+          <option value="">Select…</option>
+          <option value="yes">Yes</option>
+          <option value="no">No, we are starting fresh</option>
+        </Select>
+      </Field>
+      {hasMembers && (
+        <Field
+          label="Current number of members"
+          required
+          error={touched && !/^\d+$/.test(draft.existingMemberCount) && 'Enter a whole number.'}
+        >
+          <Input
+            inputMode="numeric"
+            value={draft.existingMemberCount}
+            onChange={(e) => set('existingMemberCount', e.target.value.replace(/\D/g, ''))}
+          />
+        </Field>
+      )}
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Year founded" optional>
+          <Input
+            inputMode="numeric"
+            value={draft.foundedYear}
+            onChange={(e) => set('foundedYear', e.target.value.replace(/\D/g, '').slice(0, 4))}
+            placeholder="2018"
+          />
+        </Field>
+        <Field label="Website" optional>
+          <Input
+            value={draft.website}
+            onChange={(e) => set('website', e.target.value)}
+            placeholder="https://example.org"
+          />
+        </Field>
+      </div>
     </div>
   );
 }
 
-/**
- * One of the two answers to "does the community already have members?",
- * drawn as a selectable card. The Yes card hosts the count field, so the
- * follow-up appears where the answer was given instead of materialising
- * elsewhere in the form.
- */
-function MemberOption({
-  selected,
-  invalid,
-  onSelect,
-  title,
-  body,
-  children,
+function LocationStep({ draft, set, touched }: { draft: Draft; set: Setter; touched: boolean }) {
+  return (
+    <div className="space-y-5">
+      <Field
+        label="Organisation address"
+        required
+        error={touched && draft.address.trim().length < 5 && 'Enter the operating address.'}
+      >
+        <Textarea
+          rows={3}
+          value={draft.address}
+          onChange={(e) => set('address', e.target.value)}
+          placeholder="12 Allen Avenue, Ikeja"
+        />
+      </Field>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field
+          label="City"
+          required
+          error={touched && draft.city.trim().length < 2 && 'Enter a city.'}
+        >
+          <Input value={draft.city} onChange={(e) => set('city', e.target.value)} />
+        </Field>
+        <Field
+          label="State"
+          required
+          error={touched && draft.state.trim().length < 2 && 'Enter a state.'}
+        >
+          <Input value={draft.state} onChange={(e) => set('state', e.target.value)} />
+        </Field>
+      </div>
+    </div>
+  );
+}
+
+function EvidenceStep({
+  draft,
+  set,
+  touched,
+  uploading,
+  fileRef,
+  attach,
 }: {
-  selected: boolean;
-  invalid: boolean;
-  onSelect: () => void;
-  title: string;
-  body: string;
-  children?: ReactNode;
+  draft: Draft;
+  set: Setter;
+  touched: boolean;
+  uploading: boolean;
+  fileRef: React.RefObject<HTMLInputElement | null>;
+  attach: (file: File) => void;
 }) {
   return (
-    <div
-      role="radio"
-      aria-checked={selected}
-      tabIndex={0}
-      onClick={onSelect}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onSelect();
-        }
-      }}
-      className={cnOption(selected, invalid)}
-    >
-      <div className="flex items-start gap-3">
-        <span
-          aria-hidden
-          className={
-            selected
-              ? 'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-[5px] border-blue-600 bg-white'
-              : 'mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 border-slate-300 bg-white'
-          }
-        />
-        <div className="min-w-0">
-          <p className="text-[13.5px] font-semibold text-navy-900">{title}</p>
-          <p className="mt-0.5 text-[12.5px] leading-snug text-slate-500">{body}</p>
-        </div>
+    <div className="space-y-5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field
+          label="CAC number"
+          required
+          error={touched && !draft.registrationNumber.trim() && 'Enter the CAC number.'}
+        >
+          <Input
+            value={draft.registrationNumber}
+            onChange={(e) => set('registrationNumber', e.target.value.toUpperCase())}
+            placeholder="RC1234567"
+          />
+        </Field>
+        <Field
+          label="Company type"
+          required
+          error={touched && !draft.companyType && 'Select the company type.'}
+        >
+          <Select value={draft.companyType} onChange={(e) => set('companyType', e.target.value)}>
+            <option value="">Select…</option>
+            {COMPANY_TYPES.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
       </div>
+      <Field
+        label="Tax identification number (TIN)"
+        required
+        error={touched && draft.taxId.trim().length < 3 && 'Enter the organisation’s TIN.'}
+      >
+        <Input
+          value={draft.taxId}
+          onChange={(e) => set('taxId', e.target.value)}
+          placeholder="12345678-0001"
+        />
+      </Field>
+      <Field label="CAC certificate or registration document" optional>
+        {draft.cacDocumentUrl ? (
+          <div className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3">
+            <Paperclip className="h-4 w-4 text-emerald-700" />
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-emerald-900">
+              {draft.cacDocumentName || 'Document attached'}
+            </span>
+            <button
+              type="button"
+              aria-label="Remove document"
+              onClick={() => {
+                set('cacDocumentUrl', '');
+                set('cacDocumentName', '');
+              }}
+            >
+              <Trash2 className="h-4 w-4 text-emerald-800" />
+            </button>
+          </div>
+        ) : (
+          <>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/pdf,image/*"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void attach(file);
+              }}
+            />
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => fileRef.current?.click()}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm font-medium text-slate-600"
+            >
+              {uploading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Paperclip className="h-4 w-4" />
+              )}
+              {uploading ? 'Uploading…' : 'Attach PDF or image'}
+            </button>
+          </>
+        )}
+      </Field>
+    </div>
+  );
+}
+
+function RegistrarStep({ draft, set, touched }: { draft: Draft; set: Setter; touched: boolean }) {
+  return (
+    <div className="space-y-5">
+      <Callout tone="info">
+        Use the details of the registrar or authorised representative responsible for the corporate
+        account.
+      </Callout>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field
+          label="First name"
+          required
+          error={touched && !draft.registrarFirstName.trim() && 'Enter a first name.'}
+        >
+          <Input
+            value={draft.registrarFirstName}
+            onChange={(e) => set('registrarFirstName', e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Last name"
+          required
+          error={touched && !draft.registrarLastName.trim() && 'Enter a last name.'}
+        >
+          <Input
+            value={draft.registrarLastName}
+            onChange={(e) => set('registrarLastName', e.target.value)}
+          />
+        </Field>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field
+          label="Date of birth"
+          required
+          error={
+            touched &&
+            !isAdultDate(draft.registrarDateOfBirth) &&
+            'The registrar must be at least 18 years old.'
+          }
+        >
+          <Input
+            type="date"
+            max={latestAdultDate()}
+            value={draft.registrarDateOfBirth}
+            onChange={(e) => set('registrarDateOfBirth', e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Gender"
+          required
+          error={touched && !draft.registrarGender && 'Select gender.'}
+        >
+          <Select
+            value={draft.registrarGender}
+            onChange={(e) => set('registrarGender', e.target.value)}
+          >
+            <option value="">Select…</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+          </Select>
+        </Field>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field
+          label="BVN"
+          required
+          error={touched && !/^\d{11}$/.test(draft.bvn) && 'BVN must be 11 digits.'}
+        >
+          <Input
+            inputMode="numeric"
+            autoComplete="off"
+            value={draft.bvn}
+            onChange={(e) => set('bvn', e.target.value.replace(/\D/g, '').slice(0, 11))}
+          />
+        </Field>
+        <Field
+          label="NIN"
+          required
+          error={touched && !/^\d{11}$/.test(draft.nin) && 'NIN must be 11 digits.'}
+        >
+          <Input
+            inputMode="numeric"
+            autoComplete="off"
+            value={draft.nin}
+            onChange={(e) => set('nin', e.target.value.replace(/\D/g, '').slice(0, 11))}
+          />
+        </Field>
+      </div>
+    </div>
+  );
+}
+
+function PinStep({
+  value,
+  set,
+  touched,
+  confirm,
+  expected,
+}: {
+  value: string;
+  set: (value: string) => void;
+  touched: boolean;
+  confirm: boolean;
+  expected?: string;
+}) {
+  const bad = !/^\d{4}$/.test(value) || (confirm && value !== expected);
+  const error =
+    touched && bad
+      ? confirm && /^\d{4}$/.test(value)
+        ? 'The PINs do not match.'
+        : 'Enter exactly four digits.'
+      : null;
+
+  return (
+    <div className="mx-auto max-w-md py-4 text-center">
+      <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 shadow-sm ring-1 ring-blue-100">
+        {confirm ? <CheckCircle2 className="h-8 w-8" /> : <KeyRound className="h-8 w-8" />}
+      </span>
+      <h3 className="mt-5 text-xl font-bold text-navy-900">
+        {confirm ? 'Confirm your transaction PIN' : 'Create your transaction PIN'}
+      </h3>
+      <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-slate-600">
+        {confirm
+          ? 'Enter the same four digits again to make sure you remember them.'
+          : 'Choose four digits you can remember. You will use this PIN to approve transactions.'}
+      </p>
+
+      <div className="mt-8">
+        <label
+          className="relative mx-auto block w-fit cursor-text rounded-2xl transition focus-within:ring-2 focus-within:ring-blue-500 focus-within:ring-offset-2"
+          aria-label={confirm ? 'Confirm transaction PIN' : 'Transaction PIN'}
+        >
+          <input
+            autoFocus
+            type="password"
+            inputMode="numeric"
+            autoComplete="new-password"
+            maxLength={4}
+            value={value}
+            onChange={(event) => set(event.target.value.replace(/\D/g, '').slice(0, 4))}
+            className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
+          />
+          <span className="flex gap-3 rounded-2xl p-2">
+            {[0, 1, 2, 3].map((index) => (
+              <span
+                key={index}
+                aria-hidden
+                className={`flex h-16 w-14 items-center justify-center rounded-xl border-2 bg-white text-2xl font-bold shadow-sm transition sm:w-16 ${
+                  value[index]
+                    ? 'border-blue-500 text-blue-700'
+                    : error
+                      ? 'border-red-300'
+                      : 'border-slate-200'
+                }`}
+              >
+                {value[index] ? '•' : ''}
+              </span>
+            ))}
+          </span>
+        </label>
+        {error && <p className="mt-3 text-sm font-medium text-red-600">{error}</p>}
+      </div>
+
+      <div className="mx-auto mt-7 flex max-w-sm items-start gap-3 rounded-xl bg-slate-50 px-4 py-3 text-left">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+        <p className="text-xs leading-relaxed text-slate-600">
+          Never share this PIN with anyone. Rendi staff will never ask you for it.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ModalFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      className="fixed inset-0 z-[110] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-sm"
+      role="alertdialog"
+      aria-modal="true"
+    >
       {children}
     </div>
   );
 }
 
-function cnOption(selected: boolean, invalid: boolean) {
-  const base =
-    'cursor-pointer rounded-xl border p-3.5 text-left transition focus-ring';
-  if (selected) return `${base} border-blue-600 bg-blue-50/50 ring-1 ring-blue-600`;
-  if (invalid) return `${base} border-red-300 hover:border-red-400`;
-  return `${base} border-slate-200 hover:border-slate-300`;
-}
-
-function SectionLabel({
-  icon,
-  title,
-  body,
-}: {
-  icon: ReactNode;
-  title: string;
-  body?: string;
-}) {
+function StepIcon({ step }: { step: number }) {
+  const Icon = [Building2, MapPin, FileCheck2, UserRound, KeyRound, ShieldCheck][step];
   return (
-    <div>
-      <h3 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-navy-900">
-        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-navy-50 text-navy-700">
-          {icon}
-        </span>
-        {title}
-      </h3>
-      {body && <p className="mt-1.5 text-[13px] leading-relaxed text-slate-500">{body}</p>}
-    </div>
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+      <Icon className="h-5 w-5" />
+    </span>
   );
 }

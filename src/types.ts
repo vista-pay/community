@@ -73,6 +73,13 @@ export interface CommunitySummary {
    * wall them behind a form they are not allowed to send.
    */
   verificationProfileRequired: boolean;
+  /** Corporate registration has started but its OTP has not been verified. */
+  corporateWalletSetupRequired?: boolean;
+  corporateWalletStatus?: {
+    status: string;
+    otpRequired: boolean;
+    failureReason?: string | null;
+  } | null;
   /** Legal identity selected during onboarding; null only for legacy records. */
   isRegistered?: boolean | null;
   registrationNumber?: string | null;
@@ -161,7 +168,6 @@ export interface RolePermissionVocabulary {
 
 /** What the verification modal sends. */
 export interface VerificationProfileInput {
-  country: string;
   communityType: string;
   companySize: string;
   hasExistingMembers: boolean;
@@ -170,7 +176,17 @@ export interface VerificationProfileInput {
   city: string;
   state: string;
   foundedYear?: number;
-  registrationNumber?: string;
+  registrationNumber: string;
+  companyType: string;
+  taxId: string;
+  registrarFirstName: string;
+  registrarLastName: string;
+  registrarDateOfBirth: string;
+  registrarGender: string;
+  bvn: string;
+  nin: string;
+  transactionPin: string;
+  transactionPinConfirmation: string;
   website?: string;
   cacDocumentUrl?: string;
 }
@@ -178,9 +194,18 @@ export interface VerificationProfileInput {
 // ───────────────────────────── Dashboard ─────────────────────────────
 
 export interface CommunityWallet {
-  depositAccount: { accountNumber: string; bankName: string; accountName: string } | null;
+  depositAccount: {
+    accountNumber: string;
+    bankName: string;
+    accountName: string;
+  } | null;
   id: string;
-  accounts: Array<{ currencyCode: string; available: Money; pending: Money; held: Money }>;
+  accounts: Array<{
+    currencyCode: string;
+    available: Money;
+    pending: Money;
+    held: Money;
+  }>;
 }
 
 export interface WalletTransaction {
@@ -193,7 +218,12 @@ export interface WalletTransaction {
   currencyCode: string;
   counterparty: string | null;
   narration: string | null;
-  coaAccount: { id: string; code: string; name: string; type: BookAccountType } | null;
+  coaAccount: {
+    id: string;
+    code: string;
+    name: string;
+    type: BookAccountType;
+  } | null;
   coaLocked: boolean;
   createdAt: IsoDate;
 }
@@ -214,7 +244,12 @@ export interface AjoPots {
   /** Across every group with a balance. Not spendable by the community. */
   total: Money;
   count: number;
-  groups: Array<{ id: string; name: string; balance: Money; currencyCode: string }>;
+  groups: Array<{
+    id: string;
+    name: string;
+    balance: Money;
+    currencyCode: string;
+  }>;
 }
 
 export interface DashboardData {
@@ -232,7 +267,12 @@ export interface DashboardData {
   };
   members: { active: number; pendingApplications: number };
   wallet: CommunityWallet | null;
-  ajo: { groups: number; active: number; arrears: Money; obligationsOutstanding: number };
+  ajo: {
+    groups: number;
+    active: number;
+    arrears: Money;
+    obligationsOutstanding: number;
+  };
   lending: {
     applications: number;
     awaitingReview: number;
@@ -304,8 +344,20 @@ export interface DashboardData {
   };
   /** Money held for members in contribution pots — see AjoPots. */
   ajoPots?: AjoPots;
-  upcomingMeeting: { id: string; title: string; scheduledFor: IsoDate; mode: MeetingMode; venue: string | null; meetingUrl: string | null } | null;
-  subscription: { id: string; plan: string; status: string; renewsAt: IsoDate | null } | null;
+  upcomingMeeting: {
+    id: string;
+    title: string;
+    scheduledFor: IsoDate;
+    mode: MeetingMode;
+    venue: string | null;
+    meetingUrl: string | null;
+  } | null;
+  subscription: {
+    id: string;
+    plan: string;
+    status: string;
+    renewsAt: IsoDate | null;
+  } | null;
   recentActivity: Array<{
     id: string;
     action: string;
@@ -314,8 +366,6 @@ export interface DashboardData {
     at: IsoDate;
   }>;
 }
-
-
 
 // ───────────────────────── Account officer ─────────────────────────
 
@@ -355,7 +405,6 @@ export interface AccountOfficerMessage {
   attachments?: AccountOfficerAttachment[];
 }
 
-
 // ───────────────────────────── Support ─────────────────────────────
 
 /**
@@ -370,11 +419,7 @@ export interface SupportCategory {
 }
 
 export type SupportTicketStatus =
-  | 'SUBMITTED'
-  | 'UNDER_REVIEW'
-  | 'WAITING_FOR_INFO'
-  | 'RESOLVED'
-  | 'CLOSED';
+  'SUBMITTED' | 'UNDER_REVIEW' | 'WAITING_FOR_INFO' | 'RESOLVED' | 'CLOSED';
 
 export interface SupportTicketSummary {
   reference: string;
@@ -478,7 +523,12 @@ export interface CommunityBranch {
   isActive: boolean;
   memberCount: number;
   staffCount: number;
-  manager: { officerId: string; memberId: string; name: string; title: string } | null;
+  manager: {
+    officerId: string;
+    memberId: string;
+    name: string;
+    title: string;
+  } | null;
   createdAt: IsoDate;
 }
 
@@ -561,8 +611,18 @@ export interface BranchFigures {
     overdue: number;
   };
   savings: { accounts: number; balance: string };
-  loans: { open: number; awaitingRecommendation: number; live: number; outstanding: string };
-  expenses: { pending: number; approved: number; paid: number; paidTotal: string };
+  loans: {
+    open: number;
+    awaitingRecommendation: number;
+    live: number;
+    outstanding: string;
+  };
+  expenses: {
+    pending: number;
+    approved: number;
+    paid: number;
+    paidTotal: string;
+  };
 }
 
 export interface BranchReport extends BranchFigures {
@@ -613,7 +673,12 @@ export interface BranchAccess {
     post: BranchPost;
     title: string;
     appointedAt: IsoDate;
-    branch: { id: string; name: string; code: string | null; isActive: boolean };
+    branch: {
+      id: string;
+      name: string;
+      code: string | null;
+      isActive: boolean;
+    };
     role: { id: string; label: string };
     permissions: Array<{ resource: string; action: string }>;
   }>;
@@ -637,7 +702,12 @@ export interface BranchLoanRow {
   recommendedAt: IsoDate | null;
   recommendationNotes: string | null;
   awaitingRecommendation: boolean;
-  borrower: { memberId: string; memberCode: string | null; userId: string; name: string } | null;
+  borrower: {
+    memberId: string;
+    memberCode: string | null;
+    userId: string;
+    name: string;
+  } | null;
 }
 
 export interface BranchMemberRow {
@@ -649,8 +719,6 @@ export interface BranchMemberRow {
   branchPost: BranchPost | null;
   joinedAt: IsoDate;
 }
-
-
 
 // ───────────────────────── Account security ─────────────────────────
 
@@ -691,11 +759,7 @@ export type ApprovalRequestStatus =
   | 'EXPIRED';
 export type ApprovalStepStatus = 'WAITING' | 'PENDING' | 'APPROVED' | 'DECLINED' | 'SKIPPED';
 export type ApprovalDecisionKind =
-  | 'APPROVED'
-  | 'DECLINED'
-  | 'RETURNED'
-  | 'INFO_REQUESTED'
-  | 'CANCELLED';
+  'APPROVED' | 'DECLINED' | 'RETURNED' | 'INFO_REQUESTED' | 'CANCELLED';
 
 /** Which queue an officer is looking at. */
 export type ApprovalBucket =
@@ -763,7 +827,10 @@ export interface ApprovalStage {
 }
 
 /** One request with its whole trail. */
-export interface ApprovalDetail extends Omit<ApprovalRow, 'awaitingMe' | 'isMine' | 'messageCount'> {
+export interface ApprovalDetail extends Omit<
+  ApprovalRow,
+  'awaitingMe' | 'isMine' | 'messageCount'
+> {
   mode: ApprovalMode;
   payload: Record<string, unknown>;
   subjectType: string;
@@ -845,7 +912,11 @@ export interface ApprovalOperationSetting {
     isDefault: boolean;
     mode: ApprovalMode;
     requiredApprovals: number;
-    stages: { position: number; role: string | null; isFinalAuthority: boolean }[];
+    stages: {
+      position: number;
+      role: string | null;
+      isFinalAuthority: boolean;
+    }[];
   } | null;
   bands: ApprovalPolicyBand[];
 }
@@ -915,12 +986,7 @@ export interface MemberRow {
 
 // ───────────────────────── Member suspension ─────────────────────────
 
-export type SuspensionScope =
-  | 'CONTRIBUTIONS'
-  | 'SAVINGS'
-  | 'LOANS'
-  | 'WELFARE'
-  | 'OPPORTUNITIES';
+export type SuspensionScope = 'CONTRIBUTIONS' | 'SAVINGS' | 'LOANS' | 'WELFARE' | 'OPPORTUNITIES';
 
 /** Null on a member means nothing is suspended. */
 export interface MemberSuspension {
@@ -979,10 +1045,27 @@ export interface MemberDetail {
     product: string;
     balance: Money;
     status: string;
-    recent: Array<{ id: string; type: string; amount: Money; balanceAfter: Money; at: IsoDate }>;
+    recent: Array<{
+      id: string;
+      type: string;
+      amount: Money;
+      balanceAfter: Money;
+      at: IsoDate;
+    }>;
   }>;
-  fines: Array<{ id: string; reason: string; amount: Money; status: FineStatus; issuedAt: IsoDate }>;
-  attendance: Array<{ meetingId: string; title: string; date: IsoDate; state: AttendanceState }>;
+  fines: Array<{
+    id: string;
+    reason: string;
+    amount: Money;
+    status: FineStatus;
+    issuedAt: IsoDate;
+  }>;
+  attendance: Array<{
+    meetingId: string;
+    title: string;
+    date: IsoDate;
+    state: AttendanceState;
+  }>;
   loans: Array<{
     id: string;
     reference: string;
@@ -993,7 +1076,12 @@ export interface MemberDetail {
   }>;
   ajo: Array<{
     membershipId: string;
-    group: { id: string; name: string; contributionAmount: Money; currencyCode: string };
+    group: {
+      id: string;
+      name: string;
+      contributionAmount: Money;
+      currencyCode: string;
+    };
     obligations: Array<{
       id: string;
       periodNumber: number;
@@ -1233,7 +1321,12 @@ export interface Statements {
   };
   trialBalance: { debit: Money; credit: Money; balanced: boolean };
   incomeStatement: { income: Money; expense: Money; surplus: Money };
-  balanceSheet: { assets: Money; liabilities: Money; equity: Money; surplus: Money };
+  balanceSheet: {
+    assets: Money;
+    liabilities: Money;
+    equity: Money;
+    surplus: Money;
+  };
 }
 
 /** Bank account, cash box, or money in transit between the two. */
@@ -1301,12 +1394,7 @@ export interface AccountingPeriod {
 }
 
 export type CommunityPolicyArea =
-  | 'JOINING'
-  | 'CONTRIBUTIONS'
-  | 'SAVINGS'
-  | 'LOANS'
-  | 'WELFARE'
-  | 'OPPORTUNITIES';
+  'JOINING' | 'CONTRIBUTIONS' | 'SAVINGS' | 'LOANS' | 'WELFARE' | 'OPPORTUNITIES';
 
 export interface CommunityPolicy {
   area: CommunityPolicyArea;
@@ -1379,7 +1467,12 @@ export interface Poll {
   status: PollStatus;
   certifiedAt: IsoDate | null;
   /** Live tally; voters listed per option unless the ballot is anonymous. */
-  options: Array<{ id: string; label: string; votes: number; voters?: string[] }>;
+  options: Array<{
+    id: string;
+    label: string;
+    votes: number;
+    voters?: string[];
+  }>;
   totalVotes: number;
   eligibleCount: number;
   turnout: number;
@@ -1465,7 +1558,12 @@ export interface SavingsAccountRow {
   accountNumber: string;
   memberId: string;
   memberName: string;
-  product: { id: string; name: string; policy: SavingsWithdrawalPolicy; termMonths: number };
+  product: {
+    id: string;
+    name: string;
+    policy: SavingsWithdrawalPolicy;
+    termMonths: number;
+  };
   balance: Money;
   principalAmount: Money;
   projectedInterest: Money;
@@ -1630,13 +1728,7 @@ export interface Loan {
 // ───────────────────────────── Ajo ─────────────────────────────
 
 export type ObligationStatus =
-  | 'DUE'
-  | 'PENDING'
-  | 'PAID'
-  | 'OVERDUE'
-  | 'WAIVED'
-  | 'FAILED'
-  | 'REVERSED';
+  'DUE' | 'PENDING' | 'PAID' | 'OVERDUE' | 'WAIVED' | 'FAILED' | 'REVERSED';
 
 export interface AjoGroupSummary {
   groupId: string;
@@ -1721,13 +1813,7 @@ export interface AjoPayoutRow {
   recipient: string;
   payoutReference: string;
   status:
-    | 'SCHEDULED'
-    | 'PENDING_APPROVAL'
-    | 'APPROVED'
-    | 'PROCESSING'
-    | 'PAID'
-    | 'FAILED'
-    | 'REVERSED';
+    'SCHEDULED' | 'PENDING_APPROVAL' | 'APPROVED' | 'PROCESSING' | 'PAID' | 'FAILED' | 'REVERSED';
   grossAmount: Money;
   vistaFee: Money;
   organizerFee: Money;
@@ -1845,22 +1931,22 @@ export interface Subscription {
   billedTo: { source: 'COMMUNITY_WALLET'; description: string };
   /** A plan change scheduled for the next renewal, if any. */
   pendingPlan: (SubscriptionPlan & { effectiveAt: IsoDate | null }) | null;
-invoices?: Array<{
-id: string;
-invoiceNumber: string;
-status: string;
-total: Money;
-currencyCode: string;
-/** The period this charge covers — the honest ordering key for old bills. */
-periodStart: IsoDate;
-periodEnd: IsoDate;
-issuedAt: IsoDate;
-createdAt: IsoDate;
-dueAt: IsoDate;
-paidAt: IsoDate | null;
-/** The tier this invoice buys — set only on an upgrade, null on a renewal. */
-planName?: string | null;
-}>;
+  invoices?: Array<{
+    id: string;
+    invoiceNumber: string;
+    status: string;
+    total: Money;
+    currencyCode: string;
+    /** The period this charge covers — the honest ordering key for old bills. */
+    periodStart: IsoDate;
+    periodEnd: IsoDate;
+    issuedAt: IsoDate;
+    createdAt: IsoDate;
+    dueAt: IsoDate;
+    paidAt: IsoDate | null;
+    /** The tier this invoice buys — set only on an upgrade, null on a renewal. */
+    planName?: string | null;
+  }>;
 }
 
 // ───────────────────────────── Services ─────────────────────────────
@@ -1875,12 +1961,7 @@ export interface ServiceCatalogItem {
 }
 
 export type ServiceRequestStatus =
-  | 'SUBMITTED'
-  | 'IN_REVIEW'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'FULFILLED'
-  | 'CANCELLED';
+  'SUBMITTED' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED' | 'FULFILLED' | 'CANCELLED';
 
 export interface ServiceRequest {
   id: string;
@@ -1936,7 +2017,12 @@ export interface CoaAccountOption {
 export interface CoaChoice {
   mode: 'SYSTEM' | 'EXISTING' | 'NEW';
   accountCode?: string;
-  newAccount?: { code?: string; name: string; group?: string; description?: string };
+  newAccount?: {
+    code?: string;
+    name: string;
+    group?: string;
+    description?: string;
+  };
 }
 
 // ───────────────────────────── Audit ─────────────────────────────
@@ -1991,12 +2077,7 @@ export interface NotificationItem {
 // ───────────────────────────── Welfare ─────────────────────────────
 
 export type WelfareStatus =
-  | 'SUBMITTED'
-  | 'UNDER_REVIEW'
-  | 'INFO_REQUESTED'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'PAID';
+  'SUBMITTED' | 'UNDER_REVIEW' | 'INFO_REQUESTED' | 'APPROVED' | 'REJECTED' | 'PAID';
 
 export interface WelfareRequestRow {
   id: string;
@@ -2053,12 +2134,23 @@ export interface CommunityGroupRow {
   startDate: IsoDate;
   payoutSelectionMode: string;
   rulesVersion: number;
-  communityFeePolicy: { model: 'FREE' | 'CONTRIBUTION_MARKUP' | 'PAYOUT_DEDUCTION'; feePercent: string; lateFeePercent: string; postPayoutLateFeePercent: string; revenueRecipient: 'COMMUNITY' } | null;
+  communityFeePolicy: {
+    model: 'FREE' | 'CONTRIBUTION_MARKUP' | 'PAYOUT_DEDUCTION';
+    feePercent: string;
+    lateFeePercent: string;
+    postPayoutLateFeePercent: string;
+    revenueRecipient: 'COMMUNITY';
+  } | null;
   isOpen: boolean;
   myStatus: string | null;
   invitationCode?: string;
   pendingRequests?: number;
-  activeCycle: { id: string; cycleNumber: number; totalPeriods: number; status: string } | null;
+  activeCycle: {
+    id: string;
+    cycleNumber: number;
+    totalPeriods: number;
+    status: string;
+  } | null;
 }
 
 export interface AjoJoinRequestRow {
@@ -2139,7 +2231,12 @@ export interface LoanApplicationDetail extends Omit<Loan, 'borrower'> {
     kycStatus?: string | null;
     status: 'PENDING' | 'CONFIRMED' | 'DECLINED';
   }[];
-  schedule: { number: number; amount: Money; dueDate: IsoDate; status: 'PAID' | 'SCHEDULED' }[];
+  schedule: {
+    number: number;
+    amount: Money;
+    dueDate: IsoDate;
+    status: 'PAID' | 'SCHEDULED';
+  }[];
 }
 
 // ───────────────────────────── Merchant ─────────────────────────────
@@ -2192,7 +2289,12 @@ export interface MerchantOverview {
   } | null;
   defaultSettlementAccount: MerchantSettlementAccount | null;
   settlementAccounts: MerchantSettlementAccount[];
-  counts: { paymentLinks: number; invoices: number; apiKeys: number; webhooks: number };
+  counts: {
+    paymentLinks: number;
+    invoices: number;
+    apiKeys: number;
+    webhooks: number;
+  };
   /** What an officer has to do next, in order. Empty once fully set up. */
   outstanding: string[];
 }
@@ -2210,7 +2312,13 @@ export interface MerchantFlows {
   days: number;
   from: string;
   to: string;
-  series: Array<{ date: string; in: Money; out: Money; net: Money; count: number }>;
+  series: Array<{
+    date: string;
+    in: Money;
+    out: Money;
+    net: Money;
+    count: number;
+  }>;
   totals: { in: Money; out: Money; net: Money; count: number };
   byType: Array<{
     type: string;
@@ -2248,7 +2356,12 @@ export interface ContributionTransaction {
   group: { id: string; name: string } | null;
   member: string | null;
   narration: string | null;
-  coaAccount: { id: string; code: string; name: string; type: BookAccountType } | null;
+  coaAccount: {
+    id: string;
+    code: string;
+    name: string;
+    type: BookAccountType;
+  } | null;
   coaLocked: boolean;
   createdAt: IsoDate;
 }
@@ -2342,7 +2455,12 @@ export type SettlementSchedule = 'MANUAL' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
 
 export interface PayoutSetting {
   destination: SettlementDestination;
-  settlementAccount: { id: string; bankName: string; accountNumber: string; accountName: string } | null;
+  settlementAccount: {
+    id: string;
+    bankName: string;
+    accountNumber: string;
+    accountName: string;
+  } | null;
   schedule: SettlementSchedule;
   /** 1–7 for WEEKLY. */
   dayOfWeek: number | null;
@@ -2432,7 +2550,12 @@ export interface MerchantPaymentLink {
   expiresAt: string | null;
   createdAt: string;
   shareableUrl: string;
-  coaAccount: { id: string; code: string; name: string; type: BookAccountType } | null;
+  coaAccount: {
+    id: string;
+    code: string;
+    name: string;
+    type: BookAccountType;
+  } | null;
 }
 
 export interface MerchantInvoiceItem {
@@ -2456,7 +2579,12 @@ export interface MerchantInvoice {
   createdAt: string;
   paidAt: string | null;
   items: MerchantInvoiceItem[];
-  coaAccount: { id: string; code: string; name: string; type: BookAccountType } | null;
+  coaAccount: {
+    id: string;
+    code: string;
+    name: string;
+    type: BookAccountType;
+  } | null;
 }
 
 export interface MerchantInvoiceDetail extends MerchantInvoice {
@@ -2541,21 +2669,29 @@ export interface ConfigOrganizerFee {
 }
 
 export type PolicyArea =
-  | 'JOINING'
-  | 'CONTRIBUTIONS'
-  | 'SAVINGS'
-  | 'LOANS'
-  | 'WELFARE'
-  | 'OPPORTUNITIES';
+  'JOINING' | 'CONTRIBUTIONS' | 'SAVINGS' | 'LOANS' | 'WELFARE' | 'OPPORTUNITIES';
 
 /**
  * One rule a policy may set, described by the server so the portal can render
  * the right input and never offer a rule the server would reject.
  */
 export type PolicyRuleDefinition =
-  | { type: 'number'; label: string; help?: string; min?: number; max?: number; default: number }
+  | {
+      type: 'number';
+      label: string;
+      help?: string;
+      min?: number;
+      max?: number;
+      default: number;
+    }
   | { type: 'boolean'; label: string; help?: string; default: boolean }
-  | { type: 'enum'; label: string; help?: string; values: string[]; default: string };
+  | {
+      type: 'enum';
+      label: string;
+      help?: string;
+      values: string[];
+      default: string;
+    };
 
 export interface ConfigServicePolicy {
   area: PolicyArea;
@@ -2572,7 +2708,12 @@ export interface ConfigServicePolicy {
 }
 
 export interface CommunityConfiguration {
-  community: { id: string; name: string; status: string; organizerFeesEnabled: boolean };
+  community: {
+    id: string;
+    name: string;
+    status: string;
+    organizerFeesEnabled: boolean;
+  };
   requiresOwnerApproval: boolean;
   feesAndRates: {
     requiresOwnerApproval: boolean;
@@ -2800,163 +2941,182 @@ export interface RendiAiConversationSummary {
 }
 
 export interface RendiAiConversationDetail extends RendiAiConversationSummary {
- messages: Array<{
- id: string;
- role: "user" | "model";
- text: string;
- createdAt: string;
- }>;
+  messages: Array<{
+    id: string;
+    role: 'user' | 'model';
+    text: string;
+    createdAt: string;
+  }>;
 }
 
 // ───────────────────────────── Assets ─────────────────────────────
 
 export interface ShareMovement {
- id: string;
- communityId: string;
- memberId: string;
- type: 'PURCHASE' | 'REDEMPTION';
- shares: number;
- pricePerShare: Money;
- amount: Money;
- currencyCode: string;
- reference: string;
- note: string | null;
- recordedById: string;
- journalEntryId: string | null;
- createdAt: IsoDate;
- member?: {
- id: string;
- memberCode: string | null;
- user: { email: string; profile: { firstName: string | null; lastName: string | null } | null };
- };
+  id: string;
+  communityId: string;
+  memberId: string;
+  type: 'PURCHASE' | 'REDEMPTION';
+  shares: number;
+  pricePerShare: Money;
+  amount: Money;
+  currencyCode: string;
+  reference: string;
+  note: string | null;
+  recordedById: string;
+  journalEntryId: string | null;
+  createdAt: IsoDate;
+  member?: {
+    id: string;
+    memberCode: string | null;
+    user: {
+      email: string;
+      profile: { firstName: string | null; lastName: string | null } | null;
+    };
+  };
 }
 
 export interface ShareHolding {
- memberId: string;
- memberName: string;
- shares: number;
- value: Money;
+  memberId: string;
+  memberName: string;
+  shares: number;
+  value: Money;
 }
 
 export interface SharesOverview {
- movements: ShareMovement[];
- holdings: ShareHolding[];
- totals: {
- outstandingShares: number;
- shareCapital: Money;
- purchased: Money;
- redeemed: Money;
- };
+  movements: ShareMovement[];
+  holdings: ShareHolding[];
+  totals: {
+    outstandingShares: number;
+    shareCapital: Money;
+    purchased: Money;
+    redeemed: Money;
+  };
 }
 
 export interface Investment {
- id: string;
- communityId: string;
- name: string;
- institution: string;
- instrumentType: string;
- currencyCode: string;
- principal: Money;
- returns: Money;
- returnedPrincipal: Money;
- placedAt: IsoDate;
- maturityAt: IsoDate | null;
- status: 'ACTIVE' | 'MATURED' | 'CLOSED';
- note: string | null;
- recordedById: string;
- journalEntryId: string | null;
- createdAt: IsoDate;
- updatedAt: IsoDate;
+  id: string;
+  communityId: string;
+  name: string;
+  institution: string;
+  instrumentType: string;
+  currencyCode: string;
+  principal: Money;
+  returns: Money;
+  returnedPrincipal: Money;
+  placedAt: IsoDate;
+  maturityAt: IsoDate | null;
+  status: 'ACTIVE' | 'MATURED' | 'CLOSED';
+  note: string | null;
+  recordedById: string;
+  journalEntryId: string | null;
+  createdAt: IsoDate;
+  updatedAt: IsoDate;
 }
 
 export interface InvestmentsOverview {
- investments: Investment[];
- totals: {
- activeCount: number;
- placed: Money;
- returns: Money;
- };
+  investments: Investment[];
+  totals: {
+    activeCount: number;
+    placed: Money;
+    returns: Money;
+  };
 }
 
 export type CapitalPlanType = 'SHARE' | 'INVESTMENT';
 export type CapitalPlanStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'CLOSED';
 
 export interface CapitalPlan {
- id: string;
- communityId: string;
- name: string;
- type: CapitalPlanType;
- description: string | null;
- purpose: string | null;
- status: CapitalPlanStatus;
- currencyCode: string;
- minimumSubscription: Money;
- maximumPerSubscription: Money;
- maximumCumulativeHolding: Money | null;
- maximumPerCycle: Money | null;
- minimumContribution: Money;
- maximumContribution: Money | null;
- targetAmount: Money | null;
- startsAt: IsoDate;
- closesAt: IsoDate | null;
- allowMultipleSubscriptions: boolean;
- allowRecurringContributions: boolean;
- allowContributionsAfterTarget: boolean;
- eligibilityMode: 'ALL_MEMBERS' | 'SELECTED_MEMBERS';
- returnsDescription: string | null;
- pricePerShare: Money | null;
- minimumShares: number | null;
- maximumSharesPerMember: number | null;
- totalSharesAvailable: number | null;
- allowPartialSharePayments: boolean;
- allocationRequiresApproval: boolean;
- _count?: { subscriptions: number };
+  id: string;
+  communityId: string;
+  name: string;
+  type: CapitalPlanType;
+  description: string | null;
+  purpose: string | null;
+  status: CapitalPlanStatus;
+  currencyCode: string;
+  minimumSubscription: Money;
+  maximumPerSubscription: Money;
+  maximumCumulativeHolding: Money | null;
+  maximumPerCycle: Money | null;
+  minimumContribution: Money;
+  maximumContribution: Money | null;
+  targetAmount: Money | null;
+  startsAt: IsoDate;
+  closesAt: IsoDate | null;
+  allowMultipleSubscriptions: boolean;
+  allowRecurringContributions: boolean;
+  allowContributionsAfterTarget: boolean;
+  eligibilityMode: 'ALL_MEMBERS' | 'SELECTED_MEMBERS';
+  returnsDescription: string | null;
+  pricePerShare: Money | null;
+  minimumShares: number | null;
+  maximumSharesPerMember: number | null;
+  totalSharesAvailable: number | null;
+  allowPartialSharePayments: boolean;
+  allocationRequiresApproval: boolean;
+  _count?: { subscriptions: number };
 }
 
 export interface CapitalSubscription {
- id: string;
- planId: string;
- memberId: string;
- cycleNumber: number;
- status: 'ACTIVE' | 'TARGET_REACHED' | 'MAXIMUM_REACHED' | 'COMPLETED' | 'CANCELLED';
- targetAmount: Money | null;
- maximumAmount: Money;
- totalContributed: Money;
- allocatedAmount: Money;
- sharesAllocated: number;
- subscribedAt: IsoDate;
- plan: CapitalPlan | { name: string; type: CapitalPlanType; pricePerShare: Money | null };
- member?: { memberCode: string | null; user: { email: string; profile: { firstName?: string | null; lastName?: string | null } | null } };
- progress: { percentage: number; outstandingToTarget: Money; remainingToMaximum: Money };
+  id: string;
+  planId: string;
+  memberId: string;
+  cycleNumber: number;
+  status: 'ACTIVE' | 'TARGET_REACHED' | 'MAXIMUM_REACHED' | 'COMPLETED' | 'CANCELLED';
+  targetAmount: Money | null;
+  maximumAmount: Money;
+  totalContributed: Money;
+  allocatedAmount: Money;
+  sharesAllocated: number;
+  subscribedAt: IsoDate;
+  plan: CapitalPlan | { name: string; type: CapitalPlanType; pricePerShare: Money | null };
+  member?: {
+    memberCode: string | null;
+    user: {
+      email: string;
+      profile: { firstName?: string | null; lastName?: string | null } | null;
+    };
+  };
+  progress: {
+    percentage: number;
+    outstandingToTarget: Money;
+    remainingToMaximum: Money;
+  };
 }
 
 export interface CapitalContribution {
- id: string;
- subscriptionId: string;
- kind: 'CONTRIBUTION' | 'OPENING_BALANCE' | 'ADJUSTMENT' | 'REVERSAL';
- status: 'PENDING_APPROVAL' | 'POSTED' | 'REVERSED' | 'REJECTED';
- amount: Money;
- balanceAfter: Money | null;
- reference: string;
- sourceReference: string | null;
- shareUnits?: number | null;
- originalDate: IsoDate | null;
- note: string | null;
- createdAt: IsoDate;
+  id: string;
+  subscriptionId: string;
+  kind: 'CONTRIBUTION' | 'OPENING_BALANCE' | 'ADJUSTMENT' | 'REVERSAL';
+  status: 'PENDING_APPROVAL' | 'POSTED' | 'REVERSED' | 'REJECTED';
+  amount: Money;
+  balanceAfter: Money | null;
+  reference: string;
+  sourceReference: string | null;
+  shareUnits?: number | null;
+  originalDate: IsoDate | null;
+  note: string | null;
+  createdAt: IsoDate;
 }
 
 export interface CapitalPlansOverview {
- plans: CapitalPlan[];
- subscriptions: CapitalSubscription[];
- contributions: CapitalContribution[];
- allocations: Array<{ id: string; subscriptionId: string; shares: number; amount: Money; reference: string }>;
- totals: {
-  activePlans: number;
-  membersSubscribed: number;
-  completedSubscriptions: number;
-  shareCapital: Money;
-  investmentBalance: Money;
-  openingBalances: Money;
-  pendingOpeningBalances: number;
- };
+  plans: CapitalPlan[];
+  subscriptions: CapitalSubscription[];
+  contributions: CapitalContribution[];
+  allocations: Array<{
+    id: string;
+    subscriptionId: string;
+    shares: number;
+    amount: Money;
+    reference: string;
+  }>;
+  totals: {
+    activePlans: number;
+    membersSubscribed: number;
+    completedSubscriptions: number;
+    shareCapital: Money;
+    investmentBalance: Money;
+    openingBalances: Money;
+    pendingOpeningBalances: number;
+  };
 }
