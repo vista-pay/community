@@ -94,6 +94,38 @@ const neverChanges = () => () => {};
 
 type RegistrationFieldErrors = Record<string, string>;
 
+const REGISTRATION_FIELD_LABELS: Record<string, string> = {
+  address: 'Organisation address',
+  registrationNumber: 'CAC number',
+  companyType: 'Company type',
+  taxId: 'Tax identification number (TIN)',
+  registrarFirstName: 'Registrar first name',
+  registrarLastName: 'Registrar last name',
+  registrarDateOfBirth: 'Registrar date of birth',
+  registrarGender: 'Registrar gender',
+  bvn: 'BVN',
+  nin: 'NIN',
+  transactionPin: 'Transaction PIN',
+  phone: 'Community phone number',
+  email: 'Community email address',
+  companyName: 'Organisation name',
+};
+
+const fieldId = (field: string) => `corporate-${field}`;
+const EDITABLE_REGISTRATION_FIELDS = new Set([
+  'address',
+  'registrationNumber',
+  'companyType',
+  'taxId',
+  'registrarFirstName',
+  'registrarLastName',
+  'registrarDateOfBirth',
+  'registrarGender',
+  'bvn',
+  'nin',
+  'transactionPin',
+]);
+
 function stepForField(field: string) {
   if (['communityType', 'companySize', 'foundedYear'].includes(field)) return 0;
   if (['address', 'city', 'state'].includes(field)) return 1;
@@ -265,6 +297,12 @@ function VerificationProfileForm({
     setStep((value) => Math.min(5, value + 1));
   }
 
+  function reviewField(field: string) {
+    setTouched(true);
+    setStep(stepForField(field));
+    window.setTimeout(() => document.getElementById(fieldId(field))?.focus(), 0);
+  }
+
   async function attach(file: File) {
     setError(null);
     setUploading(true);
@@ -331,9 +369,12 @@ function VerificationProfileForm({
       }
       setLoading(false);
     } catch (cause) {
-      const body = cause instanceof ApiError ? (cause.body as { fieldErrors?: unknown } | null) : null;
+      const body =
+        cause instanceof ApiError ? (cause.body as { fieldErrors?: unknown } | null) : null;
       const rejected =
-        body?.fieldErrors && typeof body.fieldErrors === 'object' && !Array.isArray(body.fieldErrors)
+        body?.fieldErrors &&
+        typeof body.fieldErrors === 'object' &&
+        !Array.isArray(body.fieldErrors)
           ? (body.fieldErrors as RegistrationFieldErrors)
           : {};
       setFieldErrors(rejected);
@@ -472,9 +513,30 @@ function VerificationProfileForm({
               <Callout tone="danger">
                 <p>{error}</p>
                 {Object.keys(fieldErrors).length > 0 && (
-                  <ul className="mt-2 list-disc space-y-1 pl-5">
+                  <ul className="mt-3 space-y-2">
                     {Object.entries(fieldErrors).map(([field, message]) => (
-                      <li key={field}>{message}</li>
+                      <li
+                        key={field}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-white/60 px-3 py-2"
+                      >
+                        <span className="text-sm">
+                          <strong>{REGISTRATION_FIELD_LABELS[field] ?? 'Account detail'}:</strong>{' '}
+                          {message}
+                        </span>
+                        {EDITABLE_REGISTRATION_FIELDS.has(field) ? (
+                          <button
+                            type="button"
+                            onClick={() => reviewField(field)}
+                            className="shrink-0 text-sm font-semibold text-red-700 underline underline-offset-2"
+                          >
+                            Review field
+                          </button>
+                        ) : (
+                          <span className="text-xs font-medium text-red-700">
+                            Contact Rendi support to update this signup detail.
+                          </span>
+                        )}
+                      </li>
                     ))}
                   </ul>
                 )}
@@ -482,7 +544,9 @@ function VerificationProfileForm({
             </div>
           )}
           {step === 0 && <OrganisationStep draft={draft} set={set} touched={touched} />}
-          {step === 1 && <LocationStep draft={draft} set={set} touched={touched} />}
+          {step === 1 && (
+            <LocationStep draft={draft} set={set} touched={touched} fieldErrors={fieldErrors} />
+          )}
           {step === 2 && (
             <EvidenceStep
               draft={draft}
@@ -491,15 +555,19 @@ function VerificationProfileForm({
               uploading={uploading}
               fileRef={fileRef}
               attach={attach}
+              fieldErrors={fieldErrors}
             />
           )}
-          {step === 3 && <RegistrarStep draft={draft} set={set} touched={touched} />}
+          {step === 3 && (
+            <RegistrarStep draft={draft} set={set} touched={touched} fieldErrors={fieldErrors} />
+          )}
           {step === 4 && (
             <PinStep
               value={draft.transactionPin}
               set={(value) => set('transactionPin', value)}
               touched={touched}
               confirm={false}
+              serverError={fieldErrors.transactionPin}
             />
           )}
           {step === 5 && (
@@ -639,16 +707,33 @@ function OrganisationStep({
   );
 }
 
-function LocationStep({ draft, set, touched }: { draft: Draft; set: Setter; touched: boolean }) {
+function LocationStep({
+  draft,
+  set,
+  touched,
+  fieldErrors,
+}: {
+  draft: Draft;
+  set: Setter;
+  touched: boolean;
+  fieldErrors: RegistrationFieldErrors;
+}) {
+  const addressError = fieldErrors.address;
   return (
     <div className="space-y-5">
       <Field
         label="Organisation address"
         required
-        error={touched && draft.address.trim().length < 5 && 'Enter the operating address.'}
+        htmlFor={fieldId('address')}
+        error={
+          addressError ||
+          (touched && draft.address.trim().length < 5 && 'Enter the operating address.')
+        }
       >
         <Textarea
+          id={fieldId('address')}
           rows={3}
+          invalid={Boolean(addressError) || (touched && draft.address.trim().length < 5)}
           value={draft.address}
           onChange={(e) => set('address', e.target.value)}
           placeholder="12 Allen Avenue, Ikeja"
@@ -681,6 +766,7 @@ function EvidenceStep({
   uploading,
   fileRef,
   attach,
+  fieldErrors,
 }: {
   draft: Draft;
   set: Setter;
@@ -688,16 +774,28 @@ function EvidenceStep({
   uploading: boolean;
   fileRef: React.RefObject<HTMLInputElement | null>;
   attach: (file: File) => void;
+  fieldErrors: RegistrationFieldErrors;
 }) {
+  const registrationNumberError = fieldErrors.registrationNumber;
+  const companyTypeError = fieldErrors.companyType;
+  const taxIdError = fieldErrors.taxId;
   return (
     <div className="space-y-5">
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
           label="CAC number"
+          htmlFor={fieldId('registrationNumber')}
           required
-          error={touched && !draft.registrationNumber.trim() && 'Enter the CAC number.'}
+          error={
+            registrationNumberError ||
+            (touched && !draft.registrationNumber.trim() && 'Enter the CAC number.')
+          }
         >
           <Input
+            id={fieldId('registrationNumber')}
+            invalid={
+              Boolean(registrationNumberError) || (touched && !draft.registrationNumber.trim())
+            }
             value={draft.registrationNumber}
             onChange={(e) => set('registrationNumber', e.target.value.toUpperCase())}
             placeholder="RC1234567"
@@ -706,9 +804,14 @@ function EvidenceStep({
         <Field
           label="Company type"
           required
-          error={touched && !draft.companyType && 'Select the company type.'}
+          error={companyTypeError || (touched && !draft.companyType && 'Select the company type.')}
         >
-          <Select value={draft.companyType} onChange={(e) => set('companyType', e.target.value)}>
+          <Select
+            id={fieldId('companyType')}
+            value={draft.companyType}
+            invalid={Boolean(companyTypeError) || (touched && !draft.companyType)}
+            onChange={(e) => set('companyType', e.target.value)}
+          >
             <option value="">Select…</option>
             {COMPANY_TYPES.map((item) => (
               <option key={item.value} value={item.value}>
@@ -720,10 +823,16 @@ function EvidenceStep({
       </div>
       <Field
         label="Tax identification number (TIN)"
+        htmlFor={fieldId('taxId')}
         required
-        error={touched && draft.taxId.trim().length < 3 && 'Enter the organisation’s TIN.'}
+        error={
+          taxIdError ||
+          (touched && draft.taxId.trim().length < 3 && 'Enter the organisation’s TIN.')
+        }
       >
         <Input
+          id={fieldId('taxId')}
+          invalid={Boolean(taxIdError) || (touched && draft.taxId.trim().length < 3)}
           value={draft.taxId}
           onChange={(e) => set('taxId', e.target.value)}
           placeholder="12345678-0001"
@@ -779,7 +888,17 @@ function EvidenceStep({
   );
 }
 
-function RegistrarStep({ draft, set, touched }: { draft: Draft; set: Setter; touched: boolean }) {
+function RegistrarStep({
+  draft,
+  set,
+  touched,
+  fieldErrors,
+}: {
+  draft: Draft;
+  set: Setter;
+  touched: boolean;
+  fieldErrors: RegistrationFieldErrors;
+}) {
   return (
     <div className="space-y-5">
       <Callout tone="info">
@@ -789,20 +908,37 @@ function RegistrarStep({ draft, set, touched }: { draft: Draft; set: Setter; tou
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
           label="First name"
+          htmlFor={fieldId('registrarFirstName')}
           required
-          error={touched && !draft.registrarFirstName.trim() && 'Enter a first name.'}
+          error={
+            fieldErrors.registrarFirstName ||
+            (touched && !draft.registrarFirstName.trim() && 'Enter a first name.')
+          }
         >
           <Input
+            id={fieldId('registrarFirstName')}
+            invalid={
+              Boolean(fieldErrors.registrarFirstName) ||
+              (touched && !draft.registrarFirstName.trim())
+            }
             value={draft.registrarFirstName}
             onChange={(e) => set('registrarFirstName', e.target.value)}
           />
         </Field>
         <Field
           label="Last name"
+          htmlFor={fieldId('registrarLastName')}
           required
-          error={touched && !draft.registrarLastName.trim() && 'Enter a last name.'}
+          error={
+            fieldErrors.registrarLastName ||
+            (touched && !draft.registrarLastName.trim() && 'Enter a last name.')
+          }
         >
           <Input
+            id={fieldId('registrarLastName')}
+            invalid={
+              Boolean(fieldErrors.registrarLastName) || (touched && !draft.registrarLastName.trim())
+            }
             value={draft.registrarLastName}
             onChange={(e) => set('registrarLastName', e.target.value)}
           />
@@ -811,15 +947,22 @@ function RegistrarStep({ draft, set, touched }: { draft: Draft; set: Setter; tou
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
           label="Date of birth"
+          htmlFor={fieldId('registrarDateOfBirth')}
           required
           error={
-            touched &&
-            !isAdultDate(draft.registrarDateOfBirth) &&
-            'The registrar must be at least 18 years old.'
+            fieldErrors.registrarDateOfBirth ||
+            (touched &&
+              !isAdultDate(draft.registrarDateOfBirth) &&
+              'The registrar must be at least 18 years old.')
           }
         >
           <Input
+            id={fieldId('registrarDateOfBirth')}
             type="date"
+            invalid={
+              Boolean(fieldErrors.registrarDateOfBirth) ||
+              (touched && !isAdultDate(draft.registrarDateOfBirth))
+            }
             max={latestAdultDate()}
             value={draft.registrarDateOfBirth}
             onChange={(e) => set('registrarDateOfBirth', e.target.value)}
@@ -828,9 +971,13 @@ function RegistrarStep({ draft, set, touched }: { draft: Draft; set: Setter; tou
         <Field
           label="Gender"
           required
-          error={touched && !draft.registrarGender && 'Select gender.'}
+          error={
+            fieldErrors.registrarGender || (touched && !draft.registrarGender && 'Select gender.')
+          }
         >
           <Select
+            id={fieldId('registrarGender')}
+            invalid={Boolean(fieldErrors.registrarGender) || (touched && !draft.registrarGender)}
             value={draft.registrarGender}
             onChange={(e) => set('registrarGender', e.target.value)}
           >
@@ -843,10 +990,15 @@ function RegistrarStep({ draft, set, touched }: { draft: Draft; set: Setter; tou
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
           label="BVN"
+          htmlFor={fieldId('bvn')}
           required
-          error={touched && !/^\d{11}$/.test(draft.bvn) && 'BVN must be 11 digits.'}
+          error={
+            fieldErrors.bvn || (touched && !/^\d{11}$/.test(draft.bvn) && 'BVN must be 11 digits.')
+          }
         >
           <Input
+            id={fieldId('bvn')}
+            invalid={Boolean(fieldErrors.bvn) || (touched && !/^\d{11}$/.test(draft.bvn))}
             inputMode="numeric"
             autoComplete="off"
             value={draft.bvn}
@@ -855,10 +1007,15 @@ function RegistrarStep({ draft, set, touched }: { draft: Draft; set: Setter; tou
         </Field>
         <Field
           label="NIN"
+          htmlFor={fieldId('nin')}
           required
-          error={touched && !/^\d{11}$/.test(draft.nin) && 'NIN must be 11 digits.'}
+          error={
+            fieldErrors.nin || (touched && !/^\d{11}$/.test(draft.nin) && 'NIN must be 11 digits.')
+          }
         >
           <Input
+            id={fieldId('nin')}
+            invalid={Boolean(fieldErrors.nin) || (touched && !/^\d{11}$/.test(draft.nin))}
             inputMode="numeric"
             autoComplete="off"
             value={draft.nin}
@@ -876,20 +1033,23 @@ function PinStep({
   touched,
   confirm,
   expected,
+  serverError,
 }: {
   value: string;
   set: (value: string) => void;
   touched: boolean;
   confirm: boolean;
   expected?: string;
+  serverError?: string;
 }) {
   const bad = !/^\d{4}$/.test(value) || (confirm && value !== expected);
   const error =
-    touched && bad
+    serverError ||
+    (touched && bad
       ? confirm && /^\d{4}$/.test(value)
         ? 'The PINs do not match.'
         : 'Enter exactly four digits.'
-      : null;
+      : null);
 
   return (
     <div className="mx-auto max-w-md py-4 text-center">
@@ -911,6 +1071,7 @@ function PinStep({
           aria-label={confirm ? 'Confirm transaction PIN' : 'Transaction PIN'}
         >
           <input
+            id={!confirm ? fieldId('transactionPin') : undefined}
             autoFocus
             type="password"
             inputMode="numeric"
