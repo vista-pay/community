@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Building2,
@@ -234,6 +235,9 @@ function VerificationProfileForm({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(corporateWalletStatus?.failureReason ?? null);
   const [fieldErrors, setFieldErrors] = useState<RegistrationFieldErrors>(initialFieldErrors);
+  const [submissionFailed, setSubmissionFailed] = useState(
+    corporateWalletStatus?.status === 'FAILED',
+  );
   const [otpMode, setOtpMode] = useState(
     !profileRequired && Boolean(corporateWalletStatus?.otpRequired),
   );
@@ -362,6 +366,7 @@ function VerificationProfileForm({
       if (result.corporateAccount?.otpRequired) {
         setOtpMode(true);
       } else {
+        setSubmissionFailed(true);
         setError(
           result.corporateAccount?.message ||
             'The profile was saved, but the corporate account could not be started. Please try again.',
@@ -378,11 +383,14 @@ function VerificationProfileForm({
           ? (body.fieldErrors as RegistrationFieldErrors)
           : {};
       setFieldErrors(rejected);
+      setSubmissionFailed(true);
       if (Object.keys(rejected).length) setStep(firstErrorStep(rejected));
       setError(cause instanceof Error ? cause.message : 'Could not create the corporate account.');
       setLoading(false);
     }
   }
+
+  const fundingRequired = Boolean(error?.includes('account-creation balance needs funding'));
 
   function finish() {
     try {
@@ -540,6 +548,14 @@ function VerificationProfileForm({
                     ))}
                   </ul>
                 )}
+                {fundingRequired && (
+                  <Link
+                    href="/support"
+                    className="mt-3 inline-flex rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-semibold text-red-700 shadow-sm"
+                  >
+                    Contact Rendi support
+                  </Link>
+                )}
               </Callout>
             </div>
           )}
@@ -601,8 +617,10 @@ function VerificationProfileForm({
           <div className="flex-1 sm:hidden" />
           <Button type="submit" size="lg" variant="blue" loading={loading} disabled={uploading}>
             {step === 5
-              ? corporateWalletStatus?.status === 'FAILED'
-                ? 'Correct details and try again'
+              ? submissionFailed
+                ? fundingRequired
+                  ? 'Try creating account again'
+                  : 'Correct details and try again'
                 : 'Create corporate account'
               : 'Next'}
           </Button>
