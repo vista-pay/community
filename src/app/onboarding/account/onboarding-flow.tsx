@@ -506,7 +506,14 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
         </StepFrame>
       )}
 
-      {step === 'verify' && <VerifyStep identifier={email.trim().toLowerCase()} communityId={registeredCommunityId} password={password} onEmailChanged={setEmail} />}
+      {step === 'verify' && (
+        <VerifyStep
+          identifier={email.trim().toLowerCase()}
+          communityId={registeredCommunityId}
+          password={password}
+          onEmailChanged={setEmail}
+        />
+      )}
 
       {enterpriseDetails && (
         <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/55 p-0 sm:items-center sm:p-4" onClick={() => setEnterpriseDetails(null)}>

@@ -400,17 +400,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   // other is worse than either alone.
   const unverified = community?.status !== 'VERIFIED' && !halt;
 
-  // Verification mandates the public listing. Rather than yanking the officer
-  // off whatever page they opened, a blocking modal explains the one thing
-  // left to do and offers the only way forward. No close affordance: the
-  // mandate is the point.
+  // Listing is the final onboarding gate. It must not hide Billing, because
+  // the subscription selected during registration is paid after the profile
+  // and Finova corporate-wallet steps, but before listing setup.
+  const isBillingPage = pathname.startsWith('/billing');
+  const mustPayBeforeListing = Boolean(
+    community?.listingSetupRequired && billing && Number(billing.amountDue ?? 0) > 0,
+  );
   const mustSetUpListing =
-    Boolean(community?.listingSetupRequired) && !pathname.startsWith('/listing');
+    Boolean(community?.listingSetupRequired) &&
+    !mustPayBeforeListing &&
+    !pathname.startsWith('/listing') &&
+    !isBillingPage;
 
- // Registration is not finished until the verification profile is in, and
- // this one has nowhere to send the owner — the form *is* the destination,
- // so it renders inline rather than offering a link. It takes precedence
- // over the listing mandate, which only applies once verified anyway.
+ // Registration is not finished until the verification profile and Finova
+ // corporate wallet are complete. Billing stays behind this gate so the
+ // subscription step cannot happen before Finova onboarding.
  const mustCompleteProfile =
  Boolean(community?.verificationProfileRequired || community?.corporateWalletSetupRequired) &&
  !pathname.startsWith('/support');
@@ -423,7 +428,12 @@ export function AppShell({ children }: { children: ReactNode }) {
  // sends people to it. A trial countdown or a grace-period warning stays a
  // banner; only real debt blocks.
  const mustPayBilling =
- Boolean(billing && (billing.held || billing.status === 'PAST_DUE')) &&
+ Boolean(
+   billing &&
+     (billing.held ||
+       billing.status === 'PAST_DUE' ||
+       (community?.listingSetupRequired && Number(billing.amountDue ?? 0) > 0)),
+ ) &&
  !pathname.startsWith('/billing') &&
  !halt;
 
@@ -478,17 +488,29 @@ export function AppShell({ children }: { children: ReactNode }) {
  <CreditCard className="h-5 w-5 text-red-600" />
  </div>
  <h2 id="billing-mandate-title" className="mt-4 text-lg font-bold text-navy-900">
- {billing.held ? 'Your community is paused' : 'Payment is overdue'}
+ {mustPayBeforeListing
+ ? 'Complete subscription payment first'
+ : billing.held
+ ? 'Your community is paused'
+ : 'Payment is overdue'}
  </h2>
  <p className="mt-2 text-sm leading-relaxed text-slate-600">
- {community?.name} owes{' '}
- <b className="text-navy-900">
- {money(billing.amountDue ?? billing.planPrice, billing.currencyCode)}
- </b>{' '}
- for {billing.planName}
- {billing.invoiceNumber ? ` (invoice ${billing.invoiceNumber})` : ''}.{' '}
+ {mustPayBeforeListing ? (
+   'Complete the subscription payment before setting up the public listing page. '
+ ) : (
+   <>
+     {community?.name} owes{' '}
+     <b className="text-navy-900">
+       {money(billing.amountDue ?? billing.planPrice, billing.currencyCode)}
+     </b>{' '}
+     for {billing.planName}
+     {billing.invoiceNumber ? ` (invoice ${billing.invoiceNumber})` : ''}.{' '}
+   </>
+ )}
  {billing.held
  ? 'Access to the portal is paused until this is settled. Nothing has been lost.'
+ : mustPayBeforeListing
+ ? 'Settle it now to continue onboarding.'
  : 'Settle it now to keep accounting, loans and your public listing running.'}
  </p>
  <button

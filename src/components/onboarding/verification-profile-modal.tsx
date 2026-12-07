@@ -398,7 +398,12 @@ function VerificationProfileForm({
     } catch {
       /* optional */
     }
+    // The subscription selected at registration is the next onboarding step.
+    // Refresh first so the server sees the completed Finova state, then take
+    // the owner directly to the invoice/plan screen. The shell will allow the
+    // route now that the profile and corporate wallet are complete.
     router.refresh();
+    router.push('/billing');
   }
 
   async function verifyOtp(event: FormEvent) {
