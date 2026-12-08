@@ -6,6 +6,15 @@ import { Button, Callout, Field, Input, PasswordInput } from '@/components/ui';
 
 type Step = 'request' | 'verify' | 'done';
 
+function isValidNewPassword(value: string) {
+  return (
+    value.length >= 8 &&
+    /[A-Z]/.test(value) &&
+    /[a-z]/.test(value) &&
+    (/[0-9]/.test(value) || /[^A-Za-z0-9\s]/.test(value))
+  );
+}
+
 async function postJson(path: string, body: unknown) {
   const res = await fetch(path, {
     method: 'POST',
@@ -48,7 +57,7 @@ export function ResetForm() {
     e.preventDefault();
     setTouched(true);
     setError(null);
-    if (!/^\d{6}$/.test(otp.trim()) || password.length < 8 || password !== confirm) return;
+    if (!/^\d{6}$/.test(otp.trim()) || !isValidNewPassword(password) || password !== confirm) return;
     setLoading(true);
     try {
       await postJson('/api/auth/reset-password', {
@@ -85,7 +94,7 @@ export function ResetForm() {
       <form className="mt-5 space-y-4" onSubmit={completeReset} noValidate>
         <Callout tone="info">
           If an account matches <b>{identifier.trim()}</b>, a 6-digit code is on its way. It
-          expires in 10 minutes.
+          may arrive by email or phone and expires in 10 minutes.
         </Callout>
         {error && <Callout tone="danger">{error}</Callout>}
 
@@ -93,7 +102,7 @@ export function ResetForm() {
           label="Reset code"
           htmlFor="fp-otp"
           required
-          error={touched && !/^\d{6}$/.test(otp.trim()) && 'Enter the 6-digit code from the email.'}
+          error={touched && !/^\d{6}$/.test(otp.trim()) && 'Enter the 6-digit code sent to you.'}
         >
           <Input
             id="fp-otp"
@@ -110,7 +119,11 @@ export function ResetForm() {
           label="New password"
           htmlFor="fp-pw"
           required
-          error={touched && password.length < 8 && 'At least 8 characters, with upper and lower case.'}
+          error={
+            touched &&
+            !isValidNewPassword(password) &&
+            'Use at least 8 characters, with upper and lower case plus a number or symbol.'
+          }
         >
           <PasswordInput
             id="fp-pw"
