@@ -425,6 +425,7 @@ function VerificationProfileForm({
 
   async function resendOtp() {
     setError(null);
+    setResent(false);
     setResending(true);
     try {
       await portalApi.resendCorporateWalletOtp(communityId);
@@ -482,7 +483,7 @@ function VerificationProfileForm({
           <button
             type="button"
             onClick={resendOtp}
-            disabled={resending}
+            disabled={resending || loading}
             className="mt-4 w-full text-center text-sm font-medium text-blue-700 disabled:opacity-50"
           >
             {resending ? 'Sending…' : 'Resend OTP'}
