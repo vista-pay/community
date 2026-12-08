@@ -44,6 +44,12 @@ async function forward(req: NextRequest, path: string[]) {
   const body =
     req.method === 'GET' || req.method === 'HEAD' ? undefined : await req.text();
 
+  // Corporate provisioning can make several sequential 30-second Finova calls.
+  const submitsVerificationProfile =
+    req.method === 'POST' && path.length === 3 &&
+    path[0] === 'communities' && path[2] === 'verification-profile';
+  const timeoutMs = submitsVerificationProfile ? 180_000 : 30_000;
+
   const send = (token: string | null) => {
     const h = new Headers(headers);
     if (token) h.set('Authorization', `Bearer ${token}`);
@@ -54,7 +60,7 @@ async function forward(req: NextRequest, path: string[]) {
       body,
       cache: 'no-store',
       // A hung API must not hold the officer's request open indefinitely.
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   };
 

@@ -180,6 +180,13 @@ export function TransactionsClient({ initial }: { initial: MerchantTransactionPa
         <span className="font-mono">{t.coaAccount.code}</span>
         <span className="truncate">· {t.coaAccount.name}</span>
       </Link>
+    ) : t.coaLocked ? (
+      <span
+        className="inline-flex items-center gap-1 text-xs text-slate-500"
+        title="This provider transaction is awaiting local reconciliation"
+      >
+        <BookOpen className="h-3.5 w-3.5" /> Awaiting reconciliation
+      </span>
     ) : t.status === 'SUCCESS' ? (
       <button
         type="button"
