@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { SESSION_FLAG_COOKIE } from '@/lib/constants';
 
-const PUBLIC = ['/signin', '/welcome', '/onboarding'];
+const PUBLIC = ['/signin', '/forgot-password', '/welcome', '/onboarding'];
 
 /**
  * Routing guard only.
