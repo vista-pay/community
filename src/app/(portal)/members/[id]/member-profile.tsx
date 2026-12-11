@@ -1,17 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
   ArrowDownLeft,
   ArrowLeft,
   ArrowUpRight,
   CalendarCheck,
+  Coins,
   Download,
   HandCoins,
   PiggyBank,
   RefreshCw,
   Scale,
+  TrendingUp,
 } from 'lucide-react';
 import {
   Avatar,
@@ -36,7 +38,7 @@ import type { MemberDetail } from '@/types';
 import { isOfficerRole } from '@/lib/roles';
 import { RecordOpeningBalance } from './record-opening-balance';
 
-type Tab = 'overview' | 'savings' | 'ajo' | 'loans' | 'conduct';
+type Tab = 'overview' | 'savings' | 'investments' | 'shares' | 'ajo' | 'loans' | 'conduct';
 
 function savingsStatusTone(status: string): 'green' | 'amber' | 'slate' {
   if (status === 'ACTIVE') return 'green';
@@ -46,6 +48,148 @@ function savingsStatusTone(status: string): 'green' | 'amber' | 'slate' {
 
 function isSavingsDebit(type: string) {
   return type === 'WITHDRAWAL';
+}
+
+type MemberCapitalSubscription = MemberDetail['capital']['subscriptions'][number];
+
+const CAPITAL_STATUS: Record<string, { status: string; label: string }> = {
+  ACTIVE: { status: 'active', label: 'Active' },
+  TARGET_REACHED: { status: 'approved', label: 'Target reached' },
+  MAXIMUM_REACHED: { status: 'completed', label: 'Fully paid' },
+  COMPLETED: { status: 'completed', label: 'Completed' },
+  CANCELLED: { status: 'cancelled', label: 'Cancelled' },
+};
+
+const CONTRIBUTION_STATUS: Record<string, { status: string; label: string }> = {
+  POSTED: { status: 'paid', label: 'Posted' },
+  PENDING_APPROVAL: { status: 'awaiting_approval', label: 'Pending approval' },
+  REVERSED: { status: 'reversed', label: 'Reversed' },
+  REJECTED: { status: 'rejected', label: 'Rejected' },
+};
+
+/**
+ * Investments and shares are the same shape to an officer: a cycle, money
+ * paid in, and the payments that made it. One card serves both tabs.
+ */
+function CapitalSubscriptionsCard({
+  title,
+  subtitle,
+  totalLabel,
+  total,
+  emptyTitle,
+  emptyBody,
+  icon,
+  subscriptions,
+  shares = false,
+}: {
+  title: string;
+  subtitle: string;
+  totalLabel: string;
+  total: string;
+  emptyTitle: string;
+  emptyBody: string;
+  icon: ReactNode;
+  subscriptions: MemberCapitalSubscription[];
+  shares?: boolean;
+}) {
+  return (
+    <Card>
+      <CardHeader
+        title={title}
+        subtitle={subtitle}
+        action={
+          subscriptions.length > 0 ? (
+            <div className="rounded-lg bg-brand-50 px-3 py-1.5 text-right">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-brand-700">{totalLabel}</p>
+              <p className="tnum text-sm font-semibold text-navy-900">{money(total)}</p>
+            </div>
+          ) : null
+        }
+      />
+      {subscriptions.length === 0 ? (
+        <EmptyState compact icon={icon} title={emptyTitle} body={emptyBody} />
+      ) : (
+        <div className="space-y-4 p-4 sm:p-5">
+          {subscriptions.map((s) => (
+            <section
+              key={s.id}
+              className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+              aria-label={`${s.plan.name} subscription`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4 px-4 py-4 sm:px-5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-navy-900">{s.plan.name}</p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Cycle {s.cycleNumber} · since {date(s.subscribedAt, 'long')}
+                  </p>
+                  <div className="mt-2">
+                    <StatusBadge
+                      {...(CAPITAL_STATUS[s.status] ?? {
+                        status: s.status.toLowerCase(),
+                        label: humanise(s.status),
+                      })}
+                    />
+                  </div>
+                </div>
+                <div className="text-right">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                    {shares ? 'Paid towards shares' : 'Invested'}
+                  </p>
+                  <p className="tnum mt-0.5 text-xl font-semibold tracking-tight text-navy-900">
+                    {money(s.totalContributed)}
+                  </p>
+                  {shares ? (
+                    <p className="mt-1 text-xs text-slate-500">
+                      {s.sharesAllocated.toLocaleString()} shares allocated · {money(s.allocatedAmount)} share value
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+              <dl className="grid gap-4 border-t border-slate-100 px-4 py-4 sm:grid-cols-3 sm:px-5">
+                <KV label="Target">{s.targetAmount ? money(s.targetAmount) : 'No target'}</KV>
+                <KV label="Cycle limit">{money(s.maximumAmount)}</KV>
+                {shares ? (
+                  <KV label="Price per share">
+                    {s.plan.pricePerShare ? money(s.plan.pricePerShare) : 'Set by the plan'}
+                  </KV>
+                ) : (
+                  <KV label="Minimum payment">{money(s.plan.minimumContribution)}</KV>
+                )}
+              </dl>
+              <div className="border-t border-slate-100 px-4 py-3 sm:px-5">
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Recent payments</p>
+                {s.contributions.length === 0 ? (
+                  <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-[13px] text-slate-500">
+                    Nothing has been paid into this plan yet.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {s.contributions.slice(0, 5).map((c) => (
+                      <li key={c.id} className="flex items-center gap-3 py-2.5 first:pt-1">
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[13px] font-medium text-navy-900">{humanise(c.kind)}</span>
+                          <span className="block text-xs text-slate-500">
+                            {date(c.createdAt, 'datetime')} · {c.reference}
+                          </span>
+                        </span>
+                        <StatusBadge
+                          {...(CONTRIBUTION_STATUS[c.status] ?? {
+                            status: c.status.toLowerCase(),
+                            label: humanise(c.status),
+                          })}
+                        />
+                        <span className="tnum text-[13px] font-semibold text-emerald-700">+{money(c.amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
 }
 
 export function MemberProfile({ member: initial }: { member: MemberDetail }) {
@@ -79,6 +223,12 @@ export function MemberProfile({ member: initial }: { member: MemberDetail }) {
   );
   const arrears = member.ajo.flatMap((g) =>
     g.obligations.filter((o) => o.status === 'OVERDUE' || o.status === 'DUE'),
+  );
+  const investmentSubscriptions = member.capital.subscriptions.filter(
+    (s) => s.plan.type === 'INVESTMENT',
+  );
+  const shareSubscriptions = member.capital.subscriptions.filter(
+    (s) => s.plan.type === 'SHARE',
   );
 
   return (
@@ -132,6 +282,22 @@ export function MemberProfile({ member: initial }: { member: MemberDetail }) {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Savings" value={money(savingsTotal)} icon={<PiggyBank className="h-4 w-4" />} />
         <Stat
+          label="Investments"
+          value={money(member.capital.totals.investmentBalance)}
+          hint={`${investmentSubscriptions.length} plan${investmentSubscriptions.length === 1 ? '' : 's'}`}
+          icon={<TrendingUp className="h-4 w-4" />}
+        />
+        <Stat
+          label="Shares"
+          value={money(member.capital.totals.shareCapital)}
+          hint={
+            member.capital.totals.sharesAllocated > 0
+              ? `${member.capital.totals.sharesAllocated.toLocaleString()} shares`
+              : `${shareSubscriptions.length} plan${shareSubscriptions.length === 1 ? '' : 's'}`
+          }
+          icon={<Coins className="h-4 w-4" />}
+        />
+        <Stat
           label="Contributed"
           value={money(contributed)}
           hint={`${member.ajo.length} Ajo group${member.ajo.length === 1 ? '' : 's'}`}
@@ -159,6 +325,8 @@ export function MemberProfile({ member: initial }: { member: MemberDetail }) {
         tabs={[
           { value: 'overview', label: 'Overview' },
           { value: 'savings', label: 'Savings', count: member.savingsAccounts.length },
+          { value: 'investments', label: 'Investments', count: investmentSubscriptions.length },
+          { value: 'shares', label: 'Shares', count: shareSubscriptions.length },
           { value: 'ajo', label: 'Ajo', count: member.ajo.length },
           {
             value: 'loans',
@@ -351,6 +519,41 @@ export function MemberProfile({ member: initial }: { member: MemberDetail }) {
               </div>
             )}
           </Card>
+        )}
+
+        {tab === 'investments' && (
+          <CapitalSubscriptionsCard
+            title="Investments"
+            subtitle={
+              investmentSubscriptions.length === 0
+                ? 'This member has no investment plan yet'
+                : `${investmentSubscriptions.length} plan${investmentSubscriptions.length === 1 ? '' : 's'} held with the community`
+            }
+            totalLabel="Total invested"
+            total={member.capital.totals.investmentBalance}
+            emptyTitle="No investments"
+            emptyBody="This member has not joined an investment plan. Plans they start will appear here."
+            icon={<TrendingUp className="h-5 w-5" />}
+            subscriptions={investmentSubscriptions}
+          />
+        )}
+
+        {tab === 'shares' && (
+          <CapitalSubscriptionsCard
+            title="Shares"
+            subtitle={
+              shareSubscriptions.length === 0
+                ? 'This member has no shares yet'
+                : `${shareSubscriptions.length} plan${shareSubscriptions.length === 1 ? '' : 's'} · ${member.capital.totals.sharesAllocated.toLocaleString()} shares`
+            }
+            totalLabel="Share capital"
+            total={member.capital.totals.shareCapital}
+            emptyTitle="No shares"
+            emptyBody="This member has not bought shares in the community yet."
+            icon={<Coins className="h-5 w-5" />}
+            subscriptions={shareSubscriptions}
+            shares
+          />
         )}
 
         {tab === 'ajo' &&

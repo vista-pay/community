@@ -29,6 +29,7 @@ import {
   isCoaChoiceComplete,
   SYSTEM_COA_CHOICE,
 } from '@/components/accounting/account-selector';
+import { BankSelect, bankKeyOf } from '@/components/merchant/bank-select';
 import type {
   BankOption,
   CoaChoice,
@@ -104,7 +105,6 @@ export function SendPayout({
     [communityId],
   );
 
-  const bankKeyOf = (option: BankOption) => `${option.bankCode}::${option.bankName}`;
   const bank = banks?.find((option) => bankKeyOf(option) === bankKey) ?? null;
   // The bill this payment settles, if any. It already names its account.
   const selectedExpense = expenses?.find((e) => e.id === expenseId) ?? null;
@@ -341,14 +341,7 @@ export function SendPayout({
           {kind === 'BANK' ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Bank" required>
-                <Select value={bankKey} onChange={(event) => setBankKey(event.target.value)}>
-                  <option value="">Choose a bank</option>
-                  {(banks ?? []).map((option) => (
-                    <option key={bankKeyOf(option)} value={bankKeyOf(option)}>
-                      {option.bankName}
-                    </option>
-                  ))}
-                </Select>
+                <BankSelect banks={banks ?? null} value={bankKey} onChange={setBankKey} />
               </Field>
               <Field
                 label="Account number"

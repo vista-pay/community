@@ -23,6 +23,7 @@ import { date, money } from '@/lib/format';
 import { sumMoney } from '@/lib/money';
 import type { Loan, LoanStatus } from '@/types';
 import { LoanDetailModal } from './loan-detail-modal';
+import { RejectLoanDialog } from './reject-loan-dialog';
 
 /** Stable empty result: `?? []` inline re-runs the memos on every poll. */
 const NONE: never[] = [];
@@ -76,8 +77,8 @@ export function LoanQueue({
   const principal = useMemo(() => sumMoney(rows.map((l) => l.principal)), [rows]);
 
   const review = useMutation(
-    (loanId: string, approve: boolean, notes?: string) =>
-      portalApi.reviewLoan(loanId, approve, undefined, notes),
+    (loanId: string, approve: boolean, notes?: string, reapplyAfter?: string) =>
+      portalApi.reviewLoan(loanId, approve, undefined, notes, reapplyAfter),
     {
       onSuccess: async () => {
         toast('Decision recorded', 'success');
@@ -188,14 +189,23 @@ export function LoanQueue({
                     </>
                   )}
                   {l.status === 'APPROVED' && (
-                    <Button
-                      size="xs"
-                      icon={<Send className="h-3.5 w-3.5" />}
-                      loading={disburse.pending}
-                      onClick={() => void disburse.run(l.id)}
-                    >
-                      Disburse
-                    </Button>
+                    <>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => setDeciding({ loan: l, approve: false })}
+                      >
+                        Reject
+                      </Button>
+                      <Button
+                        size="xs"
+                        icon={<Send className="h-3.5 w-3.5" />}
+                        loading={disburse.pending}
+                        onClick={() => void disburse.run(l.id)}
+                      >
+                        Disburse
+                      </Button>
+                    </>
                   )}
                   <Button size="xs" variant="secondary" onClick={() => setViewing(l)}>
                     Open
@@ -230,27 +240,27 @@ export function LoanQueue({
       )}
 
       <ConfirmDialog
-        open={Boolean(deciding)}
+        open={Boolean(deciding?.approve)}
         onClose={() => setDeciding(null)}
-        title={deciding?.approve ? 'Approve this loan?' : 'Reject this loan?'}
-        confirmLabel={deciding?.approve ? 'Approve' : 'Reject'}
-        tone={deciding?.approve ? 'primary' : 'danger'}
-        requireReason={!deciding?.approve}
-        reasonLabel="Reason"
+        title="Approve this loan?"
+        confirmLabel="Approve"
+        tone="primary"
         loading={review.pending}
-        onConfirm={(reason) =>
-          deciding && void review.run(deciding.loan.id, deciding.approve, reason || undefined)
-        }
+        onConfirm={() => deciding && void review.run(deciding.loan.id, true)}
         body={
-          deciding?.approve ? (
-            <>
-              {deciding.loan.borrower ?? 'The member'} would be approved for{' '}
-              {money(deciding.loan.principal, deciding.loan.currencyCode)}. Approving does not move
-              money — you disburse it as a separate step.
-            </>
-          ) : (
-            <>The applicant is told the decision. Give a reason they can act on.</>
-          )
+          <>
+            {deciding?.loan.borrower ?? 'The member'} would be approved for{' '}
+            {money(deciding?.loan.principal ?? '0', deciding?.loan.currencyCode)}. Approving does
+            not move money — you disburse it as a separate step.
+          </>
+        }
+      />
+      <RejectLoanDialog
+        loan={deciding && !deciding.approve ? deciding.loan : null}
+        onClose={() => setDeciding(null)}
+        loading={review.pending}
+        onConfirm={(reason, reapplyAfter) =>
+          deciding && void review.run(deciding.loan.id, false, reason, reapplyAfter)
         }
       />
       {/* One dialog per screen; the gate decides when it opens. */}

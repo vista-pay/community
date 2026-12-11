@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, Lock, PiggyBank, ShieldCheck } from 'lucide-react';
@@ -15,6 +14,7 @@ import {
 import { useCommunityId } from '@/components/providers/session-provider';
 import { money } from '@/lib/format';
 import { portalApi } from '@/services/portal';
+import { clearPersistedState, usePersistedState } from '@/hooks/use-persisted-state';
 import type { CoaChoice } from '@/types';
 
 type SavingsProductPayload = {
@@ -32,18 +32,19 @@ type SavingsProductPayload = {
 export function SavingsProductForm() {
   const communityId = useCommunityId();
   const router = useRouter();
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [rate, setRate] = useState('');
-  const [minimum, setMinimum] = useState('');
-  const [policy, setPolicy] = useState('LOCKED');
-  const [notice, setNotice] = useState('30');
-  const [termMonths, setTermMonths] = useState('3');
-  const [ledgerAccount, setLedgerAccount] = useState<CoaChoice>(SYSTEM_COA_CHOICE);
+  const DRAFT = 'vista:draft:savings-product:';
+  const [name, setName] = usePersistedState(`${DRAFT}name`, '');
+  const [description, setDescription] = usePersistedState(`${DRAFT}description`, '');
+  const [rate, setRate] = usePersistedState(`${DRAFT}rate`, '');
+  const [minimum, setMinimum] = usePersistedState(`${DRAFT}minimum`, '');
+  const [policy, setPolicy] = usePersistedState(`${DRAFT}policy`, 'LOCKED');
+  const [notice, setNotice] = usePersistedState(`${DRAFT}notice`, '30');
+  const [termMonths, setTermMonths] = usePersistedState(`${DRAFT}termMonths`, '3');
+  const [ledgerAccount, setLedgerAccount] = usePersistedState<CoaChoice>(`${DRAFT}ledgerAccount`, SYSTEM_COA_CHOICE);
 
   const create = useMoneyOutOtp<SavingsProductPayload>({
     perform: (extra, payload) => portalApi.createSavingsProduct(communityId, payload, extra),
-    onDone: () => router.push('/assets/savings'),
+    onDone: () => { clearPersistedState(DRAFT); router.push('/assets/savings'); },
     successMessage: 'Savings product created',
   });
 

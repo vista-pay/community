@@ -1054,6 +1054,44 @@ export interface MemberDetail {
       at: IsoDate;
     }>;
   }>;
+  capital: {
+    subscriptions: Array<{
+      id: string;
+      planId: string;
+      plan: {
+        id: string;
+        name: string;
+        type: CapitalPlanType;
+        currencyCode: string;
+        pricePerShare: Money | null;
+        minimumContribution: Money;
+        maximumContribution: Money | null;
+      };
+      cycleNumber: number;
+      status: 'ACTIVE' | 'TARGET_REACHED' | 'MAXIMUM_REACHED' | 'COMPLETED' | 'CANCELLED';
+      targetAmount: Money | null;
+      maximumAmount: Money;
+      totalContributed: Money;
+      allocatedAmount: Money;
+      sharesAllocated: number;
+      subscribedAt: IsoDate;
+      contributions: Array<{
+        id: string;
+        kind: 'CONTRIBUTION' | 'OPENING_BALANCE' | 'ADJUSTMENT' | 'REVERSAL';
+        status: 'PENDING_APPROVAL' | 'POSTED' | 'REVERSED' | 'REJECTED';
+        amount: Money;
+        balanceAfter: Money | null;
+        reference: string;
+        note: string | null;
+        createdAt: IsoDate;
+      }>;
+    }>;
+    totals: {
+      investmentBalance: Money;
+      shareCapital: Money;
+      sharesAllocated: number;
+    };
+  };
   fines: Array<{
     id: string;
     reason: string;
@@ -2211,6 +2249,7 @@ export interface LoanApplicationDetail extends Omit<Loan, 'borrower'> {
   netDisbursed: Money;
   approvedAt: IsoDate | null;
   reviewNotes: string | null;
+  reapplyAfter: IsoDate | null;
   productName: string | null;
   borrower: {
     userId: string;

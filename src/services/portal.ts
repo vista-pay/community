@@ -803,8 +803,14 @@ export const portalApi = {
   groupLoans: (ajoGroupId: string, status?: string) =>
     get<Loan[]>(`/ajo-groups/${ajoGroupId}/loans`, { status }),
 
-  reviewLoan: (loanId: string, approve: boolean, interestRate?: string, notes?: string) =>
-    post<Loan>(`/ajo-loans/${loanId}/review`, { approve, interestRate, notes }),
+  reviewLoan: (
+    loanId: string,
+    approve: boolean,
+    interestRate?: string,
+    notes?: string,
+    reapplyAfter?: string,
+  ) =>
+    post<Loan>(`/ajo-loans/${loanId}/review`, { approve, interestRate, notes, reapplyAfter }),
 
   /** Records an (external) guarantor's answer on their behalf — officer only. */
   reviewGuarantor: (loanId: string, guarantorId: string, confirm: boolean) =>

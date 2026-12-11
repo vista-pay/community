@@ -69,9 +69,14 @@ export function LoanDetailModal({
             </>
           )}
           {loan.status === 'APPROVED' && (
-            <Button icon={<Send className="h-4 w-4" />} onClick={onDisburse}>
-              Disburse
-            </Button>
+            <>
+              <Button variant="danger" onClick={() => onDecide(false)}>
+                Reject
+              </Button>
+              <Button icon={<Send className="h-4 w-4" />} onClick={onDisburse}>
+                Disburse
+              </Button>
+            </>
           )}
         </>
       }
@@ -127,6 +132,12 @@ export function LoanDetailModal({
                 {d.approvedAt ? ` · approved ${date(d.approvedAt)}` : ''}
                 {d.termsAcceptedAt ? ` · terms accepted ${date(d.termsAcceptedAt)}` : ''}
               </p>
+              {d.status === 'REJECTED' && (
+                <p className="mt-2 text-xs text-slate-500">
+                  {d.reviewNotes ? `Reason: ${d.reviewNotes}` : 'Declined without a reason.'}
+                  {d.reapplyAfter ? ` · may reapply from ${date(d.reapplyAfter)}` : ' · may reapply immediately'}
+                </p>
+              )}
             </div>
           </div>
 

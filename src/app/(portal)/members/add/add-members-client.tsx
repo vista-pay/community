@@ -29,6 +29,7 @@ import {
   Textarea,
 } from '@/components/ui';
 import { useMutation, useQuery } from '@/hooks/use-query';
+import { usePersistedState } from '@/hooks/use-persisted-state';
 import { useCommunityId } from '@/components/providers/session-provider';
 import { useToast } from '@/components/providers/toast-provider';
 import { portalApi, type InvitePlacement } from '@/services/portal';
@@ -45,6 +46,8 @@ type Mode = 'single' | 'list' | 'csv';
 type MemberKind = 'new' | 'existing';
 
 type ExistingCsvRow = ExistingMemberInvite & { row: number; error?: string };
+
+const DRAFT = 'vista:draft:members:';
 
 const EXISTING_CSV_HEADER = 'full_name,email,phone,date_joined,member_code';
 
@@ -131,15 +134,15 @@ export function AddMembersClient() {
   const fileInput = useRef<HTMLInputElement>(null);
   const existingFileInput = useRef<HTMLInputElement>(null);
 
-  const [memberKind, setMemberKind] = useState<MemberKind>('new');
-  const [mode, setMode] = useState<Mode>('single');
-  const [single, setSingle] = useState('');
-  const [bulk, setBulk] = useState('');
+  const [memberKind, setMemberKind] = usePersistedState<MemberKind>(`${DRAFT}memberKind`, 'new');
+  const [mode, setMode] = usePersistedState<Mode>(`${DRAFT}mode`, 'single');
+  const [single, setSingle] = usePersistedState(`${DRAFT}single`, '');
+  const [bulk, setBulk] = usePersistedState(`${DRAFT}bulk`, '');
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [result, setResult] = useState<InviteResult | null>(null);
-  const [existingMode, setExistingMode] = useState<'single' | 'csv'>('single');
-  const [existing, setExisting] = useState<ExistingMemberInvite>({
+  const [existingMode, setExistingMode] = usePersistedState<'single' | 'csv'>(`${DRAFT}existingMode`, 'single');
+  const [existing, setExisting] = usePersistedState<ExistingMemberInvite>(`${DRAFT}existing`, {
     fullName: '', email: '', phone: '', dateJoined: '', memberCode: '',
   });
   const [existingRows, setExistingRows] = useState<ExistingCsvRow[]>([]);
@@ -167,11 +170,11 @@ export function AddMembersClient() {
   );
   const openBranches = (branchOverview?.branches ?? []).filter((branch) => branch.isActive);
   const branchRoles = (roles ?? []).filter((role) => role.isBranchRole);
-  const [branchId, setBranchId] = useState('');
-  const [asOfficer, setAsOfficer] = useState(false);
-  const [branchPost, setBranchPost] = useState<BranchPost>('STAFF');
-  const [branchRoleId, setBranchRoleId] = useState('');
-  const [branchTitle, setBranchTitle] = useState('');
+  const [branchId, setBranchId] = usePersistedState(`${DRAFT}branchId`, '');
+  const [asOfficer, setAsOfficer] = usePersistedState(`${DRAFT}asOfficer`, false);
+  const [branchPost, setBranchPost] = usePersistedState<BranchPost>(`${DRAFT}branchPost`, 'STAFF');
+  const [branchRoleId, setBranchRoleId] = usePersistedState(`${DRAFT}branchRoleId`, '');
+  const [branchTitle, setBranchTitle] = usePersistedState(`${DRAFT}branchTitle`, '');
 
   // Built fresh on each render and read through the mutation's action ref, so
   // it is always the placement currently on screen.

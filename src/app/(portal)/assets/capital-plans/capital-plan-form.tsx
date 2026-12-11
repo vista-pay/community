@@ -1,9 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BookOpen, CheckCircle2, Info, Users } from 'lucide-react';
+import { AlertTriangle, BookOpen, CheckCircle2, Info, Users } from 'lucide-react';
 import {
   AmountInput,
   Button,
@@ -20,15 +20,17 @@ import {
 import {
   AccountSelector,
   SYSTEM_COA_CHOICE,
-  coaChoicePayload,
   isCoaChoiceComplete,
 } from '@/components/accounting/account-selector';
 import { useCommunityId } from '@/components/providers/session-provider';
 import { useToast } from '@/components/providers/toast-provider';
 import { useMutation } from '@/hooks/use-query';
+import { clearPersistedState, usePersistedState } from '@/hooks/use-persisted-state';
 import { money } from '@/lib/format';
 import { portalApi } from '@/services/portal';
 import type { CapitalPlan, CapitalPlanStatus, CapitalPlanType, CoaChoice, MemberRow } from '@/types';
+
+const DRAFT = 'vista:draft:capital-plan:';
 
 type FormProps = {
   plan?: CapitalPlan;
@@ -47,64 +49,132 @@ export function CapitalPlanForm({ plan, members }: FormProps) {
   const communityId = useCommunityId();
   const router = useRouter();
   const { toast } = useToast();
+  // Drafts are only kept for a brand-new plan; editing an existing one starts
+  // from what is on the server every time.
+  const keep = !editing;
+  const draft = (field: string, value: string) => `${DRAFT}${field}:${value}`;
 
-const [type, setType] = useState<CapitalPlanType>(plan?.type ?? 'INVESTMENT');
-const [status, setStatus] = useState(plan?.status ?? 'DRAFT');
-const [name, setName] = useState(plan?.name ?? '');
-  const [description, setDescription] = useState(plan?.description ?? '');
-  const [purpose, setPurpose] = useState(plan?.purpose ?? '');
-  const [minimum, setMinimum] = useState(amount(plan?.minimumSubscription));
-  const [maximum, setMaximum] = useState(amount(plan?.maximumPerSubscription));
-  const [minimumPayment, setMinimumPayment] = useState(amount(plan?.minimumContribution));
-  const [maximumPayment, setMaximumPayment] = useState(amount(plan?.maximumContribution));
-  const [target, setTarget] = useState(amount(plan?.targetAmount));
-  const [maximumHolding, setMaximumHolding] = useState(amount(plan?.maximumCumulativeHolding));
-  const [maximumCycle, setMaximumCycle] = useState(amount(plan?.maximumPerCycle));
-  const [pricePerShare, setPricePerShare] = useState(amount(plan?.pricePerShare));
-  const [minimumShares, setMinimumShares] = useState(amount(plan?.minimumShares));
-  const [maximumShares, setMaximumShares] = useState(amount(plan?.maximumSharesPerMember));
-  const [totalShares, setTotalShares] = useState(amount(plan?.totalSharesAvailable));
-  const [startsAt, setStartsAt] = useState(
+const [type, setType] = usePersistedState<CapitalPlanType>(draft('type', ''), plan?.type ?? 'INVESTMENT', keep);
+const [status, setStatus] = usePersistedState<CapitalPlanStatus>(draft('status', ''), plan?.status ?? 'DRAFT', keep);
+const [name, setName] = usePersistedState(draft('name', ''), plan?.name ?? '', keep);
+  const [description, setDescription] = usePersistedState(draft('description', ''), plan?.description ?? '', keep);
+  const [purpose, setPurpose] = usePersistedState(draft('purpose', ''), plan?.purpose ?? '', keep);
+  const [minimum, setMinimum] = usePersistedState(draft('minimum', ''), amount(plan?.minimumSubscription), keep);
+  const [maximum, setMaximum] = usePersistedState(draft('maximum', ''), amount(plan?.maximumPerSubscription), keep);
+  const [minimumPayment, setMinimumPayment] = usePersistedState(draft('minimumPayment', ''), amount(plan?.minimumContribution), keep);
+  const [maximumPayment, setMaximumPayment] = usePersistedState(draft('maximumPayment', ''), amount(plan?.maximumContribution), keep);
+  const [target, setTarget] = usePersistedState(draft('target', ''), amount(plan?.targetAmount), keep);
+  const [maximumHolding, setMaximumHolding] = usePersistedState(draft('maximumHolding', ''), amount(plan?.maximumCumulativeHolding), keep);
+  const [maximumCycle, setMaximumCycle] = usePersistedState(draft('maximumCycle', ''), amount(plan?.maximumPerCycle), keep);
+  const [pricePerShare, setPricePerShare] = usePersistedState(draft('pricePerShare', ''), amount(plan?.pricePerShare), keep);
+  const [minimumShares, setMinimumShares] = usePersistedState(draft('minimumShares', ''), amount(plan?.minimumShares), keep);
+  const [maximumShares, setMaximumShares] = usePersistedState(draft('maximumShares', ''), amount(plan?.maximumSharesPerMember), keep);
+  const [totalShares, setTotalShares] = usePersistedState(draft('totalShares', ''), amount(plan?.totalSharesAvailable), keep);
+  const [startsAt, setStartsAt] = usePersistedState(
+    draft('startsAt', ''),
     plan?.startsAt?.slice(0, 10) ?? new Date().toISOString().slice(0, 10),
+    keep,
   );
-  const [closesAt, setClosesAt] = useState(plan?.closesAt?.slice(0, 10) ?? '');
-  const [frequency, setFrequency] = useState(plan?.frequency ?? 'FLEXIBLE');
-  const [cycleLabel, setCycleLabel] = useState(plan?.cycleLabel ?? '');
-  const [allowMultiple, setAllowMultiple] = useState(plan?.allowMultipleSubscriptions ?? true);
-  const [allowRecurring, setAllowRecurring] = useState(plan?.allowRecurringContributions ?? true);
-  const [allowAfterTarget, setAllowAfterTarget] = useState(
+  const [closesAt, setClosesAt] = usePersistedState(draft('closesAt', ''), plan?.closesAt?.slice(0, 10) ?? '', keep);
+  const [frequency, setFrequency] = usePersistedState(draft('frequency', ''), plan?.frequency ?? 'FLEXIBLE', keep);
+  const [cycleLabel, setCycleLabel] = usePersistedState(draft('cycleLabel', ''), plan?.cycleLabel ?? '', keep);
+  const [allowMultiple, setAllowMultiple] = usePersistedState(draft('allowMultiple', ''), plan?.allowMultipleSubscriptions ?? true, keep);
+  const [allowRecurring, setAllowRecurring] = usePersistedState(draft('allowRecurring', ''), plan?.allowRecurringContributions ?? true, keep);
+  const [allowAfterTarget, setAllowAfterTarget] = usePersistedState(
+    draft('allowAfterTarget', ''),
     plan?.allowContributionsAfterTarget ?? false,
+    keep,
   );
-  const [allowPartialShares, setAllowPartialShares] = useState(
+  const [allowPartialShares, setAllowPartialShares] = usePersistedState(
+    draft('allowPartialShares', ''),
     plan?.allowPartialSharePayments ?? false,
+    keep,
   );
-  const [eligibilityMode, setEligibilityMode] = useState(
+  const [eligibilityMode, setEligibilityMode] = usePersistedState(
+    draft('eligibilityMode', ''),
     plan?.eligibilityMode ?? 'ALL_MEMBERS',
+    keep,
   );
-  const [eligibleMemberIds, setEligibleMemberIds] = useState<string[]>(
+  const [eligibleMemberIds, setEligibleMemberIds] = usePersistedState<string[]>(
+    draft('eligibleMemberIds', ''),
     plan?.eligibleMembers?.map((row) => row.memberId) ?? [],
+    keep,
   );
-  const [returnsDescription, setReturnsDescription] = useState(
+  const [returnsDescription, setReturnsDescription] = usePersistedState(
+    draft('returnsDescription', ''),
     plan?.returnsDescription ?? '',
+    keep,
   );
-  const [ledgerAccount, setLedgerAccount] = useState<CoaChoice>(
+  const [ledgerAccount, setLedgerAccount] = usePersistedState<CoaChoice>(
+    draft('ledgerAccount', ''),
     accountChoice(plan?.balanceAccountCode),
+    keep,
   );
-  const [issuedShareAccount, setIssuedShareAccount] = useState<CoaChoice>(
+  const [issuedShareAccount, setIssuedShareAccount] = usePersistedState<CoaChoice>(
+    draft('issuedShareAccount', ''),
     accountChoice(plan?.issuedShareAccountCode),
+    keep,
   );
 
-  const valid =
-    name.trim().length >= 3 &&
-    (termsLocked ||
-      (Number(minimum) > 0 &&
-        Number(maximum) >= Number(minimum) &&
-        Number(minimumPayment) > 0 &&
-        (!maximumPayment || Number(maximumPayment) >= Number(minimumPayment)) &&
-        (type !== 'SHARE' || Number(pricePerShare) > 0) &&
-        isCoaChoiceComplete(ledgerAccount) &&
-        (type !== 'SHARE' || isCoaChoiceComplete(issuedShareAccount)))) &&
-    (eligibilityMode === 'ALL_MEMBERS' || eligibleMemberIds.length > 0);
+  const blockers: Array<{ field: string; message: string }> = [];
+  if (name.trim().length < 3) {
+    blockers.push({ field: 'plan-name', message: 'Enter a plan name of at least 3 characters.' });
+  }
+  if (!termsLocked) {
+    if (!(Number(minimum) > 0)) {
+      blockers.push({ field: 'minimum', message: 'Enter a smallest total commitment greater than zero.' });
+    }
+    if (!maximum) {
+      blockers.push({ field: 'maximum', message: 'Enter the maximum for one subscription cycle.' });
+    } else if (!(Number(maximum) >= Number(minimum))) {
+      blockers.push({
+        field: 'maximum',
+        message: 'The maximum for one subscription cycle cannot be less than the smallest total commitment.',
+      });
+    }
+    if (!(Number(minimumPayment) > 0)) {
+      blockers.push({ field: 'minimum-payment', message: 'Enter a smallest amount per payment greater than zero.' });
+    }
+    if (maximumPayment && !(Number(maximumPayment) >= Number(minimumPayment))) {
+      blockers.push({
+        field: 'maximum-payment',
+        message: 'The largest amount per payment cannot be less than the smallest amount per payment.',
+      });
+    }
+    if (type === 'SHARE' && !(Number(pricePerShare) > 0)) {
+      blockers.push({ field: 'share-price', message: 'Enter a price for one share greater than zero.' });
+    }
+    if (!isCoaChoiceComplete(ledgerAccount)) {
+      blockers.push({
+        field: 'capital-balance-coa',
+        message: 'Name the new account this plan posts to, or keep the recommended account.',
+      });
+    }
+    if (type === 'SHARE' && !isCoaChoiceComplete(issuedShareAccount)) {
+      blockers.push({
+        field: 'issued-share-coa',
+        message: 'Name the new account for issued shares, or keep the recommended account.',
+      });
+    }
+  }
+  if (eligibilityMode !== 'ALL_MEMBERS' && eligibleMemberIds.length === 0) {
+    blockers.push({
+      field: 'eligibility',
+      message: 'Select at least one eligible member, or allow all active members to join.',
+    });
+  }
+  const valid = blockers.length === 0;
+  const blocker = blockers[0];
+
+  const goToField = (field: string) => {
+    const section = document.getElementById(`${field}-new-name`) ?? document.getElementById(field);
+    if (!section) return;
+    section.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const control = section.matches('input, select, textarea, button')
+      ? section
+      : section.querySelector<HTMLElement>('input, select, textarea, button');
+    control?.focus({ preventScroll: true });
+  };
 
   const example = useMemo(() => {
     if (!minimum || !maximum || !minimumPayment) return null;
@@ -144,6 +214,7 @@ totalSharesAvailable: type === 'SHARE' && totalShares ? Number(totalShares) : un
 allowPartialSharePayments: type === 'SHARE' ? allowPartialShares : false,
 allocationRequiresApproval: true,
 status,
+type,
 };
 if (plan) {
 const changed = (key: keyof typeof financialTerms, original: unknown) =>
@@ -174,16 +245,15 @@ if (plan.allowPartialSharePayments !== allowPartialShares) financialTerms.allowP
 else delete financialTerms.allowPartialSharePayments;
 if (plan.type !== type) financialTerms.type = type;
 else delete financialTerms.type;
-if (plan.balanceAccountCode) {
-if (plan.balanceAccountCode === ledgerAccount.accountCode) delete financialTerms.ledgerAccount;
-} else if (ledgerAccount.mode === 'SYSTEM') delete financialTerms.ledgerAccount;
-if (type === 'SHARE') {
-if (plan.issuedShareAccountCode) {
-if (plan.issuedShareAccountCode === issuedShareAccount.accountCode) delete financialTerms.issuedShareLedgerAccount;
-} else if (issuedShareAccount.mode === 'SYSTEM') delete financialTerms.issuedShareLedgerAccount;
-} else delete financialTerms.issuedShareLedgerAccount;
 if (plan.status === status) delete financialTerms.status;
 }
+const accountChanged = (current: string | null | undefined, choice: CoaChoice) =>
+current ? current !== choice.accountCode : choice.mode !== 'SYSTEM';
+financialTerms.ledgerAccount = accountChanged(plan?.balanceAccountCode, ledgerAccount) ? ledgerAccount : undefined;
+financialTerms.issuedShareLedgerAccount =
+type === 'SHARE' && accountChanged(plan?.issuedShareAccountCode, issuedShareAccount)
+? issuedShareAccount
+: undefined;
 return { ...common, ...financialTerms };
 };
 
@@ -194,6 +264,7 @@ return { ...common, ...financialTerms };
         : portalApi.createCapitalPlan(communityId, payload()),
     {
       onSuccess: () => {
+        if (!editing) clearPersistedState(DRAFT);
         toast(editing ? 'Capital plan updated' : 'Plan created as a draft', 'success');
         router.push('/assets/capital-plans');
         router.refresh();
@@ -337,15 +408,34 @@ return { ...common, ...financialTerms };
               <Callout tone="info" title="Accounting is locked for this plan">Existing entries remain tied to the accounts selected when members subscribed.</Callout>
             ) : (
               <>
-                <AccountSelector selection={type === 'SHARE' ? 'SHARE_SUBSCRIPTIONS' : 'CAPITAL_INVESTMENT'} value={ledgerAccount} onChange={setLedgerAccount} idPrefix="capital-balance-coa" />
-                {type === 'SHARE' && <AccountSelector selection="SHARE_CAPITAL" value={issuedShareAccount} onChange={setIssuedShareAccount} idPrefix="issued-share-coa" />}
+                <div id="capital-balance-coa">
+                  <AccountSelector selection={type === 'SHARE' ? 'SHARE_SUBSCRIPTIONS' : 'CAPITAL_INVESTMENT'} value={ledgerAccount} onChange={setLedgerAccount} idPrefix="capital-balance-coa" />
+                </div>
+                {type === 'SHARE' && (
+                  <div id="issued-share-coa">
+                    <AccountSelector selection="SHARE_CAPITAL" value={issuedShareAccount} onChange={setIssuedShareAccount} idPrefix="issued-share-coa" />
+                  </div>
+                )}
               </>
             )}
           </div>
         </Card>
 
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur">
-          <div className="flex items-center gap-2 text-sm text-slate-600"><CheckCircle2 className="h-4 w-4 text-brand-600" />{editing ? 'Changes are written to the audit trail.' : 'New plans are saved as drafts for review.'}</div>
+          {blocker ? (
+            <div role="status" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-amber-900">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+              <span>
+                <span className="font-semibold">Before this can be saved:</span> {blocker.message}
+                {blockers.length > 1 ? ` ${blockers.length - 1} more to complete.` : ''}
+              </span>
+              <button type="button" onClick={() => goToField(blocker.field)} className="focus-ring rounded font-semibold text-amber-900 underline underline-offset-2 hover:text-amber-950">
+                Go to field
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-sm text-slate-600"><CheckCircle2 className="h-4 w-4 text-brand-600" />{editing ? 'Changes are written to the audit trail.' : 'New plans are saved as drafts for review.'}</div>
+          )}
           <div className="flex gap-2"><Button variant="secondary" onClick={() => router.push('/assets/capital-plans')}>Cancel</Button><Button disabled={!valid} loading={save.pending} onClick={() => save.run()}>{editing ? 'Save changes' : 'Create draft plan'}</Button></div>
         </div>
       </div>

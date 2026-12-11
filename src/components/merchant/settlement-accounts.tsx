@@ -14,7 +14,6 @@ import {
   Field,
   Input,
   Modal,
-  Select,
 } from "@/components/ui";
 import { useCommunityId } from "@/components/providers/session-provider";
 import { useToast } from "@/components/providers/toast-provider";
@@ -23,6 +22,7 @@ import { MoneyOutOtpDialog, useMoneyOutOtp } from "@/components/money-out-otp";
 import { useDebounced } from "@/hooks/use-debounced";
 import { portalApi } from "@/services/portal";
 import { date } from "@/lib/format";
+import { BankSelect, bankKeyOf } from "@/components/merchant/bank-select";
 import type { BankOption, MerchantSettlementAccount } from "@/types";
 
 /**
@@ -225,8 +225,6 @@ function AddSettlementAccountModal({
     () => portalApi.bankList(),
     [],
   );
-  const bankKeyOf = (option: BankOption) =>
-    `${option.bankCode}::${option.bankName}`;
   const bank = banks?.find((option) => bankKeyOf(option) === bankKey) ?? null;
 
   const nubanValid = /^\d{10}$/.test(accountNumber);
@@ -310,17 +308,7 @@ function AddSettlementAccountModal({
       >
         <div className="space-y-4">
           <Field label="Bank" required>
-            <Select
-              value={bankKey}
-              onChange={(e) => setBankKey(e.target.value)}
-            >
-              <option value="">Choose a bank</option>
-              {(banks ?? []).map((option) => (
-                <option key={bankKeyOf(option)} value={bankKeyOf(option)}>
-                  {option.bankName}
-                </option>
-              ))}
-            </Select>
+            <BankSelect banks={banks ?? null} value={bankKey} onChange={setBankKey} />
           </Field>
           <Field
             label="Account number"

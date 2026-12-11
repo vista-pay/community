@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AmountInput, Button, Callout, Card, Field, Input, PageHeader, Select } from '@/components/ui';
@@ -13,14 +12,18 @@ import {
   coaChoicePayload,
   isCoaChoiceComplete,
 } from '@/components/accounting/account-selector';
+import { clearPersistedState, usePersistedState } from '@/hooks/use-persisted-state';
 import type { CoaChoice } from '@/types';
+
+const DRAFT = 'vista:draft:loan-product:';
 
 export function LoanProductForm() {
   const communityId = useCommunityId(); const router = useRouter();
-  const [name, setName] = useState(''); const [min, setMin] = useState(''); const [max, setMax] = useState('');
-  const [tenors, setTenors] = useState('6, 12'); const [rate, setRate] = useState('2'); const [fee, setFee] = useState('1');
-  const [frequency, setFrequency] = useState('MONTHLY');
-  const [ledgerAccount, setLedgerAccount] = useState<CoaChoice>(SYSTEM_COA_CHOICE);
+  const [name, setName] = usePersistedState(`${DRAFT}name`, ''); const [min, setMin] = usePersistedState(`${DRAFT}min`, ''); const [max, setMax] = usePersistedState(`${DRAFT}max`, '');
+  // The `:v2` suffix drops any browser draft saved under the old 6, 12 default.
+  const [tenors, setTenors] = usePersistedState(`${DRAFT}tenors:v2`, '1, 3, 6, 12'); const [rate, setRate] = usePersistedState(`${DRAFT}rate`, '2'); const [fee, setFee] = usePersistedState(`${DRAFT}fee`, '1');
+  const [frequency, setFrequency] = usePersistedState(`${DRAFT}frequency`, 'MONTHLY');
+  const [ledgerAccount, setLedgerAccount] = usePersistedState<CoaChoice>(`${DRAFT}ledgerAccount`, SYSTEM_COA_CHOICE);
   const payload = () => ({
     name: name.trim(), minPrincipal: min, maxPrincipal: max,
     tenorMonths: tenors.split(',').map((x) => Number(x.trim())).filter((x) => x > 0),
@@ -30,7 +33,7 @@ export function LoanProductForm() {
   });
   const create = useMoneyOutOtp<Record<string, unknown>>({
     perform: (extra, body) => portalApi.createLoanProduct(communityId, body, extra),
-    onDone: () => router.push('/loans/offers'),
+    onDone: () => { clearPersistedState(DRAFT); router.push('/loans/offers'); },
     successMessage: 'Loan product created',
   });
   const valid =
