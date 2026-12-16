@@ -21,6 +21,7 @@ import {
   Toggle,
   LinkButton,
 } from '@/components/ui';
+import { ExportMenu } from '@/components/export-menu';
 import { MoneyOutOtpDialog, useMoneyOutOtp } from '@/components/money-out-otp';
 import { useCommunityId } from '@/components/providers/session-provider';
 import { useToast } from '@/components/providers/toast-provider';
@@ -80,6 +81,15 @@ export function DuesLeviesClient({ initial }: { initial: DuesLeviesOverview }) {
   const prefixLocked = d.membersIssued > 0;
   const duesDirty = duesDraft !== (d.monthlyDues ?? '');
   const selectedRegister = collections.data?.charges.find((charge) => charge.id === registerId) ?? null;
+  const exportRows = d.levies.map((l) => ({
+    Levy: l.name,
+    Description: l.description ?? '',
+    Amount: money(l.amount, 'NGN'),
+    Frequency: humanise(l.frequency),
+    Starts: date(l.startsOn),
+    Ends: l.endsOn ? date(l.endsOn) : '',
+    Charging: l.isActive ? 'On' : 'Off',
+  }));
 
   return (
     <>
@@ -88,6 +98,7 @@ export function DuesLeviesClient({ initial }: { initial: DuesLeviesOverview }) {
         subtitle="What every member is charged, and the code they are known by"
         actions={
           <>
+            <ExportMenu title="Dues and levies" filename="dues-levies" rows={exportRows} />
             <Button
               variant="secondary"
               onClick={() => {

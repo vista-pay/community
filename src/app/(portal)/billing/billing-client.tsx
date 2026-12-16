@@ -16,6 +16,7 @@ import {
   StatusBadge,
 } from '@/components/ui';
 import { useMutation } from '@/hooks/use-query';
+import { ExportMenu } from '@/components/export-menu';
 import { MoneyOutOtpDialog, useMoneyOutOtp } from '@/components/money-out-otp';
 import { PaystackInlineCheckout } from '@/components/billing/paystack-inline-checkout';
 import { useCommunityId } from '@/components/providers/session-provider';
@@ -926,14 +927,40 @@ total. This payment clears {openInvoice.invoiceNumber} first; the rest follow.
 
       {subscription?.invoices && subscription.invoices.length > 0 && (
         <Card className="mt-6">
-          <CardHeader title="Invoices" subtitle="Every charge Rendi has raised for this community" />
+          <CardHeader
+            title="Invoices"
+            subtitle="Every charge Rendi has raised for this community"
+            action={
+              <ExportMenu
+                title="Community invoices"
+                filename="community-invoices"
+                rows={subscription.invoices.map((i) => ({
+                  Invoice: i.invoiceNumber,
+                  Plan: i.planName ?? subscription.plan.name,
+                  Issued: date(i.issuedAt ?? i.createdAt),
+                  Due: date(i.dueAt),
+                  'Period start': date(i.periodStart),
+                  'Period end': date(i.periodEnd),
+                  'Paid on': i.paidAt ? date(i.paidAt) : 'Unpaid',
+                  Total: money(i.total, i.currencyCode),
+                  Status: i.status,
+                }))}
+              />
+            }
+          />
           <DataTable
             rows={subscription.invoices}
             rowKey={(i) => i.id}
             columns={[
               { key: 'number', header: 'Invoice', cell: (i) => i.invoiceNumber },
-              { key: 'issued', header: 'Issued', cell: (i) => date(i.issuedAt) },
+              { key: 'issued', header: 'Issued', cell: (i) => date(i.issuedAt ?? i.createdAt) },
               { key: 'due', header: 'Due', hideOnMobile: true, cell: (i) => date(i.dueAt) },
+              {
+                key: 'paid',
+                header: 'Paid on',
+                hideOnMobile: true,
+                cell: (i) => (i.paidAt ? date(i.paidAt) : <span className="text-slate-400">—</span>),
+              },
               {
                 key: 'total',
                 header: 'Total',

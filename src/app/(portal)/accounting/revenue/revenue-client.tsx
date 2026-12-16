@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Receipt, TrendingDown, TrendingUp } from 'lucide-react';
 import type { Column } from '@/components/ui';
 import { Badge, Card, CardHeader, DataTable, EmptyState, PageHeader, ProgressBar, Stat } from '@/components/ui';
+import { ExportMenu } from '@/components/export-menu';
 import { money } from '@/lib/format';
 import { UnusedDisclosure, hasMovement } from '@/components/accounting/unused-rows';
 import type { Statements } from '@/types';
@@ -44,6 +45,15 @@ export function RevenueClient({ initial }: { initial: Statements }) {
   const share = (amount: string, total: number) =>
     total > 0 ? Math.min(100, (Number(amount) / total) * 100) : 0;
 
+  const exportRows = initial.rows
+    .filter((r) => r.type === 'INCOME')
+    .map((r) => ({
+      Code: r.code,
+      Account: r.name,
+      Credit: money(r.credit, 'NGN'),
+      Balance: money(r.balance, 'NGN'),
+    }));
+
   return (
     <>
       <PageHeader
@@ -54,6 +64,7 @@ export function RevenueClient({ initial }: { initial: Statements }) {
             Accounting
           </Link>
         }
+        actions={<ExportMenu title="Revenue" filename="revenue" rows={exportRows} />}
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -15,6 +15,7 @@ import {
   Select,
   StatusBadge,
 } from '@/components/ui';
+import { ExportMenu } from '@/components/export-menu';
 import { useCommunityId } from '@/components/providers/session-provider';
 import { useQuery } from '@/hooks/use-query';
 import { portalApi } from '@/services/portal';
@@ -57,6 +58,15 @@ export function JournalsClient({ initial }: { initial: JournalEntry[] }) {
     [data, initial],
   );
 
+  const exportRows = entries.map((e) => ({
+    Date: date(e.date),
+    Reference: e.reference,
+    Description: e.description,
+    Source: humanise(e.source),
+    Status: e.status,
+    Amount: money(e.total, 'NGN'),
+  }));
+
   return (
     <>
       <PageHeader
@@ -67,6 +77,7 @@ export function JournalsClient({ initial }: { initial: JournalEntry[] }) {
             Accounting
           </Link>
         }
+        actions={<ExportMenu title="Journals" filename="journals" rows={exportRows} />}
       />
 
       <Card className="mb-5">

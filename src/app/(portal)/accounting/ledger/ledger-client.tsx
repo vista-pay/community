@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { Route } from 'next';
 import { useSearchParams } from 'next/navigation';
-import { ChevronRight, Download, Rows3, Search, Settings2 } from 'lucide-react';
+import { ChevronRight, Rows3, Search, Settings2 } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -18,10 +18,10 @@ import {
   PageHeader,
   Spinner,
 } from '@/components/ui';
+import { ExportMenu } from '@/components/export-menu';
 import { useCommunityId } from '@/components/providers/session-provider';
 import { useQuery } from '@/hooks/use-query';
 import { portalApi } from '@/services/portal';
-import { downloadCsv } from '@/lib/csv';
 import { cn, date, money } from '@/lib/format';
 import type { AccountLedger, BookAccount } from '@/types';
 import {
@@ -182,6 +182,15 @@ export function LedgerClient({ accounts }: { accounts: BookAccount[] }) {
   }, [data, from, to]);
 
   const klass = selected ? classOf(selected.type) : null;
+  const exportRows = view.lines.map((l) => ({
+    Date: date(l.date),
+    Reference: l.reference,
+    Description: l.description,
+    Memo: l.memo ?? '',
+    Debit: l.debit,
+    Credit: l.credit,
+    Balance: l.running,
+  }));
 
   return (
     <>
@@ -427,28 +436,12 @@ export function LedgerClient({ accounts }: { accounts: BookAccount[] }) {
                       Clear
                     </Button>
                   ) : null}
-                  <Button
+                  <ExportMenu
                     size="sm"
-                    variant="secondary"
-                    icon={<Download className="h-3.5 w-3.5" />}
-                    disabled={view.lines.length === 0}
-                    onClick={() =>
-                      downloadCsv(
-                        `ledger-${selected?.code ?? 'account'}.csv`,
-                        view.lines.map((l) => ({
-                          Date: date(l.date),
-                          Reference: l.reference,
-                          Description: l.description,
-                          Memo: l.memo ?? '',
-                          Debit: l.debit,
-                          Credit: l.credit,
-                          Balance: l.running,
-                        })),
-                      )
-                    }
-                  >
-                    Export
-                  </Button>
+                    title={selected ? `Ledger — ${selected.code} ${selected.name}` : 'Ledger entries'}
+                    filename={`ledger-${selected?.code ?? 'account'}`}
+                    rows={exportRows}
+                  />
                 </div>
               }
             />

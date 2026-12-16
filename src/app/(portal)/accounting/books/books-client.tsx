@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Landmark, PiggyBank, Scale } from 'lucide-react';
 import { Badge, Card, CardHeader, DataTable, PageHeader, Stat } from '@/components/ui';
+import { ExportMenu } from '@/components/export-menu';
 import { money } from '@/lib/format';
 import type { Statements } from '@/types';
 
@@ -22,6 +23,12 @@ export function BooksClient({ initial }: { initial: Statements }) {
   const balances = Math.abs(gap) < 0.005;
 
   const byClass = (type: string) => initial.rows.filter((r) => r.type === type);
+  const exportRows = initial.rows.map((r) => ({
+    Class: r.type,
+    Code: r.code,
+    Account: r.name,
+    Balance: r.balance,
+  }));
 
   return (
     <>
@@ -33,6 +40,7 @@ export function BooksClient({ initial }: { initial: Statements }) {
             Accounting
           </Link>
         }
+        actions={<ExportMenu title="Books" filename="books" rows={exportRows} />}
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   CheckCircle2,
-  Download,
   Search,
   Scale,
 } from 'lucide-react';
@@ -24,10 +23,10 @@ import {
   Stat,
   Toggle,
 } from '@/components/ui';
+import { ExportMenu } from '@/components/export-menu';
 import { useCommunityId } from '@/components/providers/session-provider';
 import { useQuery } from '@/hooks/use-query';
 import { portalApi } from '@/services/portal';
-import { downloadCsv } from '@/lib/csv';
 import { money } from '@/lib/format';
 import { compareMoney, isZeroMoney, subtractMoney } from '@/lib/money';
 import { ACCOUNT_TYPE_LABELS } from '@/data/catalog';
@@ -104,19 +103,15 @@ export function TrialBalanceClient({ initial }: { initial: Statements }) {
     { debit: 0, credit: 0, balance: 0 },
   );
 
-  const exportRows = () =>
-    downloadCsv(
-      'trial-balance.csv',
-      rows.map((row) => ({
-        Code: row.code,
-        Account: row.name,
-        Group: row.group,
-        Type: ACCOUNT_TYPE_LABELS[row.type],
-        Debit: row.debit,
-        Credit: row.credit,
-        Balance: row.balance,
-      })),
-    );
+  const exportRows = rows.map((row) => ({
+    Code: row.code,
+    Account: row.name,
+    Group: row.group,
+    Type: ACCOUNT_TYPE_LABELS[row.type],
+    Debit: row.debit,
+    Credit: row.credit,
+    Balance: row.balance,
+  }));
 
   return (
     <>
@@ -125,14 +120,11 @@ export function TrialBalanceClient({ initial }: { initial: Statements }) {
         breadcrumb={<span>Accounting / Trial balance</span>}
         subtitle="Review debit and credit movement, closing balances, and the accounts supporting each community service."
         actions={
-          <Button
-            variant="secondary"
-            icon={<Download className="h-4 w-4" />}
-            onClick={exportRows}
-            disabled={!rows.length}
-          >
-            Export CSV
-          </Button>
+          <ExportMenu
+            title="Trial balance"
+            filename="trial-balance"
+            rows={exportRows}
+          />
         }
       />
 

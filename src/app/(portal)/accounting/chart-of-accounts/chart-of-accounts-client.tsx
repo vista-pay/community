@@ -15,6 +15,7 @@ import {
   PageHeader,
 } from '@/components/ui';
 import { useQuery } from '@/hooks/use-query';
+import { ExportMenu } from '@/components/export-menu';
 import { useCommunityId } from '@/components/providers/session-provider';
 import { portalApi } from '@/services/portal';
 import { money } from '@/lib/format';
@@ -91,6 +92,15 @@ export function ChartOfAccountsClient({ initial }: { initial: BookAccount[] }) {
   // the page can answer, so a search opens the fold regardless.
   const searching = search.trim().length > 0;
   const unusedOpen = showUnused || searching;
+  const exportRows = [...inUse, ...(unusedOpen ? unused : [])].map((a) => ({
+    Code: a.code,
+    Account: a.name,
+    Group: a.group,
+    Class: a.type,
+    Debits: a.debits ?? '',
+    Credits: a.credits ?? '',
+    Balance: a.balance,
+  }));
 
   return (
     <>
@@ -103,9 +113,12 @@ export function ChartOfAccountsClient({ initial }: { initial: BookAccount[] }) {
           </Link>
         }
         actions={
-          <LinkButton href="/accounting/chart-of-accounts/new" icon={<Plus className="h-4 w-4" />}>
-            Add account
-          </LinkButton>
+          <>
+            <ExportMenu title="Chart of accounts" filename="chart-of-accounts" rows={exportRows} />
+            <LinkButton href="/accounting/chart-of-accounts/new" icon={<Plus className="h-4 w-4" />}>
+              Add account
+            </LinkButton>
+          </>
         }
       />
 

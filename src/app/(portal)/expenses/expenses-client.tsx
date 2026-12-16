@@ -16,6 +16,7 @@ import {
   Tabs,
   type Column,
 } from '@/components/ui';
+import { ExportMenu } from '@/components/export-menu';
 import { useCommunityId } from '@/components/providers/session-provider';
 import { useToast } from '@/components/providers/toast-provider';
 import { useMutation, useQuery } from '@/hooks/use-query';
@@ -76,6 +77,17 @@ export function ExpensesClient({
     return status[view] ? rows.filter((item) => item.status === status[view]) : rows;
   }, [rows, view]);
 
+  const exportRows = visible.map((item) => ({
+    Reference: item.reference,
+    Date: date(item.date),
+    Payee: item.payee,
+    'Chart of account': item.accountName,
+    'Account code': item.accountCode,
+    Amount: money(item.amount),
+    Status: item.status,
+    Note: item.note ?? '',
+  }));
+
   const columns: Column<Expense>[] = [
     {
       key: 'expense',
@@ -131,7 +143,12 @@ export function ExpensesClient({
       <PageHeader
         title="Expenses"
         subtitle="Record spending, approve it, then pay it from the merchant wallet against the correct account."
-        actions={<Button onClick={() => setOpen(true)} icon={<Plus className="h-4 w-4" />}>Record expense</Button>}
+        actions={
+          <>
+            <ExportMenu title="Expenses" filename="expenses" rows={exportRows} />
+            <Button onClick={() => setOpen(true)} icon={<Plus className="h-4 w-4" />}>Record expense</Button>
+          </>
+        }
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
